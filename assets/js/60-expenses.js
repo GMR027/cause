@@ -29,6 +29,8 @@
     const sharedFields = form.querySelector('[data-shared-fields]');
     const templateId = form.querySelector('[data-template-id]');
     const tagsInput = form.querySelector('[name="tags"]');
+    const medium = form.querySelector('[data-expense-medium]');
+    const cardWrap = form.querySelector('[data-expense-card-wrap]');
 
     const amountCents = () => {
         const value = parseFloat((amount ? amount.value : '0').replace(',', '.'));
@@ -56,17 +58,18 @@
 
     const updateSubcategories = () => {
         const option = selectedPart();
-        const controlada = option !== null && option.getAttribute('data-tipo') === 'controlada';
+        const type = option !== null ? option.getAttribute('data-tipo') : '';
+        const gastable = type === 'controlada' || type === 'mejora';
 
         if (subcategoryWrap) {
-            subcategoryWrap.hidden = !controlada;
+            subcategoryWrap.hidden = !gastable;
         }
 
         if (!subcategorySelect) {
             return;
         }
 
-        if (!controlada) {
+        if (!gastable) {
             subcategorySelect.value = '';
             return;
         }
@@ -168,14 +171,32 @@
         debtSelect.addEventListener('change', updateDebtPicker);
     }
 
+    // La tarjeta solo aplica cuando el medio de pago es crédito.
+    const syncCard = () => {
+        if (!cardWrap) {
+            return;
+        }
+
+        const credit = medium !== null && medium.value === 'credito';
+        cardWrap.hidden = !credit;
+        cardWrap.querySelectorAll('select, input').forEach((field) => {
+            field.disabled = !credit;
+        });
+    };
+
     const update = () => {
         updateSubcategories();
         updateExcess();
         updateDebtPicker();
+        syncCard();
     };
 
     if (part) {
         part.addEventListener('change', update);
+    }
+
+    if (medium) {
+        medium.addEventListener('change', syncCard);
     }
 
     if (amount) {

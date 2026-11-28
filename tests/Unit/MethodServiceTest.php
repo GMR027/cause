@@ -160,6 +160,48 @@ final class MethodServiceTest extends TestCase
         self::assertContains('settings.metodo.errors.no_spending', $noSpending['errors']);
     }
 
+    public function test_clean_custom_acepta_mejora_como_categoria_de_gasto(): void
+    {
+        $ok = $this->service->cleanCustom('Aprender', [
+            ['nombre' => 'Aprender', 'tipo' => 'mejora', 'porcentaje' => '100'],
+        ]);
+
+        self::assertSame([], $ok['errors']);
+        self::assertCount(1, $ok['categorias']);
+        self::assertSame('mejora', $ok['categorias'][0]['tipo']);
+    }
+
+    public function test_clean_percentages_acepta_mejora_como_categoria_de_gasto(): void
+    {
+        $categories = [
+            ['nombre' => 'Aprender', 'porcentaje' => 100, 'tipo' => 'mejora', 'orden' => 1],
+        ];
+
+        $result = $this->service->cleanPercentages($categories, ['Aprender' => '100']);
+
+        self::assertSame([], $result['errors']);
+        self::assertSame(100.0, $result['percentages']['Aprender']);
+    }
+
+    public function test_activar_donacion_reduce_mejora_si_no_hay_controlada(): void
+    {
+        $categories = [
+            ['nombre' => 'Aprender', 'porcentaje' => 80, 'tipo' => 'mejora', 'orden' => 1],
+            ['nombre' => 'Ahorro', 'porcentaje' => 20, 'tipo' => 'ahorro', 'orden' => 2],
+            ['nombre' => 'Donación', 'porcentaje' => null, 'tipo' => 'donacion', 'orden' => 3],
+        ];
+
+        $adjusted = $this->service->donationAdjusted(
+            $categories,
+            ['Aprender' => 80.0, 'Ahorro' => 20.0],
+            5.0
+        );
+
+        self::assertSame(75.0, $adjusted['Aprender']);
+        self::assertSame(5.0, $adjusted['Donación']);
+        self::assertEqualsWithDelta(100.0, array_sum($adjusted), 0.001);
+    }
+
     private function categories503020(): array
     {
         return [

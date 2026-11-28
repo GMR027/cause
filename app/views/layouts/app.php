@@ -57,10 +57,11 @@ $isAdmin = $currentUser !== null && ($currentUser['rol'] ?? 'user') === 'admin';
             <?php endforeach; ?>
 
             <?php if (!empty($androidUpdate) && $currentPath !== '/ajustes/android'): ?>
+                <?php $androidUpdateUrl = !empty($androidApp) ? 'http://tauri.localhost/index.html?actualizar=1' : '/ajustes/android'; ?>
                 <div class="alert alert-info d-flex flex-wrap align-items-center gap-2" role="status">
                     <i class="bi bi-android2" aria-hidden="true"></i>
                     <span class="me-auto"><?= e(__('settings.android.outdated_banner', [':version' => $androidUpdate['nueva']])) ?></span>
-                    <a class="btn btn-sm btn-primary" href="/ajustes/android"><?= e(__('settings.android.outdated_action')) ?></a>
+                    <a class="btn btn-sm btn-primary" href="<?= e($androidUpdateUrl) ?>"><?= e(__('settings.android.outdated_action')) ?></a>
                 </div>
             <?php endif; ?>
 

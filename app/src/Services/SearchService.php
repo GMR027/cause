@@ -707,7 +707,7 @@ final class SearchService
      */
     private function debts(int $userId, string $q, ?int $min, ?int $max): array
     {
-        $where = ['user_id = ?'];
+        $where = ['user_id = ?', 'archivada_at IS NULL'];
         $params = [$userId];
 
         if ($q !== '') {
@@ -726,7 +726,7 @@ final class SearchService
         }
 
         $stmt = $this->db->prepare(
-            'SELECT id, nombre, saldo_actual_centavos, moneda, fecha_limite FROM deudas WHERE '
+            'SELECT id, nombre, saldo_actual_centavos, moneda, fecha_limite, origen FROM deudas WHERE '
             . implode(' AND ', $where) . ' ORDER BY created_at DESC LIMIT 15'
         );
         $stmt->execute($params);
@@ -741,7 +741,9 @@ final class SearchService
                 'subtitulo' => __('search.types.deuda'),
                 'monto_centavos' => (int) $row['saldo_actual_centavos'],
                 'moneda' => (string) $row['moneda'],
-                'url' => '/deudas',
+                'url' => (string) ($row['origen'] ?? '') === 'tarjeta'
+                    ? '/tarjetas/ver?id=' . (int) $row['id']
+                    : '/deudas',
             ];
         }
 

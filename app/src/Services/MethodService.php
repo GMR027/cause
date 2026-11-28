@@ -20,7 +20,7 @@ use Throwable;
 final class MethodService
 {
     /** Tipos que puede tener una categoría de un método propio. */
-    public const CUSTOM_TYPES = ['controlada', 'ahorro', 'inversion', 'donacion', 'compartir'];
+    public const CUSTOM_TYPES = ['controlada', 'mejora', 'ahorro', 'inversion', 'donacion', 'compartir'];
 
     public const CUSTOM_MAX_CATEGORIES = 10;
 
@@ -47,7 +47,8 @@ final class MethodService
     }
 
     /**
-     * Activa o ajusta Donación reduciendo la mayor categoría controlada.
+     * Activa o ajusta Donación reduciendo la mayor categoría de gasto
+     * (controlada o mejora).
      *
      * @param list<array{nombre: string, porcentaje: ?int, tipo: string, orden: int}> $categories
      * @param array<string, int|float> $current
@@ -77,9 +78,9 @@ final class MethodService
         $delta = $percent - $currentDonation;
 
         if ($delta > 0.001) {
-            $this->reduce($categories, $result, $delta, ['controlada']);
+            $this->reduce($categories, $result, $delta, ['controlada', 'mejora']);
         } elseif ($delta < -0.001) {
-            $this->increase($categories, $result, -$delta, ['controlada', 'ahorro']);
+            $this->increase($categories, $result, -$delta, ['controlada', 'mejora', 'ahorro']);
         }
 
         $result[$donationName] = $percent;
@@ -122,9 +123,9 @@ final class MethodService
         $delta = $percent - $currentInvestment;
 
         if ($delta > 0.001) {
-            $this->reduce($categories, $result, $delta, ['ahorro', 'controlada']);
+            $this->reduce($categories, $result, $delta, ['ahorro', 'controlada', 'mejora']);
         } elseif ($delta < -0.001) {
-            $this->increase($categories, $result, -$delta, ['ahorro', 'controlada']);
+            $this->increase($categories, $result, -$delta, ['ahorro', 'controlada', 'mejora']);
         }
 
         foreach ($investmentNames as $index => $name) {
@@ -303,7 +304,7 @@ final class MethodService
             $value = round((float) $raw, 2);
             $clean[$name] = $value;
 
-            if ((string) $category['tipo'] === 'controlada') {
+            if (in_array((string) $category['tipo'], ['controlada', 'mejora'], true)) {
                 $spending += $value;
             }
         }
@@ -431,7 +432,8 @@ final class MethodService
 
             $spending = array_filter(
                 $categorias,
-                static fn (array $c): bool => $c['tipo'] === 'controlada' && $c['porcentaje'] > 0
+                static fn (array $c): bool => in_array($c['tipo'], ['controlada', 'mejora'], true)
+                    && $c['porcentaje'] > 0
             );
 
             if ($spending === []) {
@@ -440,6 +442,256 @@ final class MethodService
         }
 
         return ['nombre' => $nombre, 'categorias' => $categorias, 'errors' => array_values(array_unique($errors))];
+    }
+
+    /**
+     * Filas del método activo listas para el editor de reparto.
+     *
+     * Convierte los porcentajes (que pueden tener decimales en el método
+     * activo) a enteros que sumen 100, porque las categorías de un método
+     * propio se guardan como enteros.
+     *
+     * @param array<string, mixed> $user
+     * @return array{name: string, rows: list<array{id: ?int, nombre: string, tipo: string, porcentaje: int}>, types: list<string>}
+     */
+    public function editorRows(array $user): array
+    {
+        $data = $this->activeData($user);
+
+        if ($data === null) {
+            return ['name' => '', 'rows' => [], 'types' => self::CUSTOM_TYPES];
+        }
+
+        $rows = [];
+        $fractions = [];
+
+        foreach ($data['method']['categorias'] as $index => $category) {
+            $name = (string) $category['nombre'];
+            $value = max(0.0, (float) ($data['percentages'][$name] ?? $category['porcentaje'] ?? 0));
+            $base = (int) floor($value);
+            $rows[] = [
+                'id' => isset($category['id']) ? (int) $category['id'] : null,
+                'nombre' => $name,
+                'tipo' => (string) $category['tipo'],
+                'porcentaje' => $base,
+            ];
+            $fractions[$index] = $value - $base;
+        }
+
+        $sum = array_sum(array_column($rows, 'porcentaje'));
+        $remainder = 100 - $sum;
+
+        if ($remainder > 0 && $rows !== []) {
+            arsort($fractions);
+            $indices = array_keys($fractions);
+            $position = 0;
+
+            while ($remainder > 0) {
+                $index = $indices[$position % count($indices)];
+                $rows[$index]['porcentaje']++;
+                $remainder--;
+                $position++;
+            }
+        } elseif ($remainder < 0) {
+            // Si el método venía con más de 100 por datos antiguos, se
+            // descuenta de las categorías más grandes sin dejarlas negativas.
+            arsort($fractions);
+            $indices = array_keys($fractions);
+            $position = 0;
+
+            while ($remainder < 0) {
+                $index = $indices[$position % count($indices)];
+
+                if ($rows[$index]['porcentaje'] > 0) {
+                    $rows[$index]['porcentaje']--;
+                    $remainder++;
+                }
+
+                $position++;
+
+                if ($position > 1000) {
+                    break;
+                }
+            }
+        }
+
+        return [
+            'name' => (string) $data['method']['nombre'],
+            'rows' => $rows,
+            'types' => self::CUSTOM_TYPES,
+        ];
+    }
+
+    /**
+     * Guarda el reparto personalizado desde la pantalla de ingreso.
+     *
+     * Si el método activo es del catálogo, crea una copia propia y activa.
+     * Si ya es propio, lo actualiza. En ambos casos conserva las referencias
+     * de una categoría renombrada y bloquea quitar una categoría en uso.
+     *
+     * @param array<string, mixed> $user
+     * @param array<mixed> $rows
+     * @return array{id: ?int, errors: list<string>}
+     */
+    public function customizeActive(array $user, string $nombre, array $rows): array
+    {
+        $clean = $this->cleanCustom($nombre, $rows);
+
+        if ($clean['errors'] !== []) {
+            return ['id' => null, 'errors' => $clean['errors']];
+        }
+
+        $data = $this->activeData($user);
+
+        if ($data === null) {
+            return ['id' => null, 'errors' => ['settings.metodo.errors.unknown']];
+        }
+
+        $userId = (int) $user['id'];
+        $oldCategories = $data['method']['categorias'];
+        $oldById = [];
+        $oldByName = [];
+
+        foreach ($oldCategories as $old) {
+            $oldById[(int) $old['id']] = (string) $old['nombre'];
+            $oldByName[(string) $old['nombre']] = (int) $old['id'];
+        }
+
+        // Si una fila conserva el nombre pero no trae un id válido, se reutiliza
+        // la categoría existente para no perder sus referencias.
+        foreach ($clean['categorias'] as &$row) {
+            $rowId = (int) ($row['id'] ?? 0);
+
+            if (($rowId <= 0 || !isset($oldById[$rowId])) && isset($oldByName[$row['nombre']])) {
+                $row['id'] = $oldByName[$row['nombre']];
+            }
+        }
+        unset($row);
+
+        $keep = [];
+        $renames = [];
+        $desiredNames = array_column($clean['categorias'], 'nombre');
+
+        foreach ($clean['categorias'] as $row) {
+            $oldId = (int) ($row['id'] ?? 0);
+
+            if ($oldId > 0 && isset($oldById[$oldId])) {
+                $keep[] = $oldId;
+                $oldName = $oldById[$oldId];
+
+                if ($oldName !== $row['nombre']) {
+                    $renames[$oldName] = $row['nombre'];
+                }
+            }
+        }
+
+        $removed = [];
+
+        foreach ($oldCategories as $old) {
+            if (in_array((int) $old['id'], $keep, true)) {
+                continue;
+            }
+
+            if (in_array((string) $old['nombre'], $desiredNames, true)) {
+                continue;
+            }
+
+            $removed[] = (string) $old['nombre'];
+        }
+
+        foreach ($removed as $name) {
+            if ($this->categoryInUse($user, $name)) {
+                return ['id' => null, 'errors' => ['settings.metodo.errors.category_in_use']];
+            }
+        }
+
+        $percentages = [];
+
+        foreach ($clean['categorias'] as $row) {
+            $percentages[(string) $row['nombre']] = (float) $row['porcentaje'];
+        }
+
+        $db = Database::connection();
+        $repo = new MetodoRepository($db);
+
+        try {
+            $db->beginTransaction();
+
+            $isOwned = $data['method']['user_id'] !== null
+                && (int) $data['method']['user_id'] === $userId;
+
+            if ($isOwned) {
+                $id = (int) $data['method']['id'];
+                $renamed = $repo->updateCustom($id, $userId, $clean['nombre'], $clean['categorias']);
+
+                if ($renamed !== []) {
+                    $this->renameParts($db, $user, $renamed);
+                }
+            } else {
+                $id = $repo->createCustom($userId, $clean['nombre'], $clean['categorias']);
+
+                if ($renames !== []) {
+                    $this->renameParts($db, $user, $renames);
+                }
+            }
+
+            (new UsuarioMetodoRepository($db))->activate($userId, $id, $percentages);
+            $method = $repo->findById($id);
+
+            if ($method !== null) {
+                (new SubcategoryService())->reconcileParts(
+                    $userId,
+                    $this->effectiveCategories($method['categorias'], $percentages)
+                );
+            }
+
+            $db->commit();
+        } catch (Throwable $exception) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+
+            throw $exception;
+        }
+
+        return ['id' => $id, 'errors' => []];
+    }
+
+    /**
+     * ¿La categoría tiene subcategorías, recurrentes, plantillas o movimientos
+     * del período actual que se romperían al quitarla del método?
+     *
+     * @param array<string, mixed> $user
+     */
+    private function categoryInUse(array $user, string $name): bool
+    {
+        $period = (new PeriodoService())->calcularPeriodo($user);
+        $inicio = $period['inicio']->format('Y-m-d H:i:s');
+        $fin = $period['fin']->format('Y-m-d H:i:s');
+        $userId = (int) $user['id'];
+        $stmt = Database::connection()->prepare(
+            'SELECT
+                (SELECT COUNT(*) FROM subcategorias
+                 WHERE user_id = ? AND (parte_metodo_actual = ? OR parte_metodo_default = ?)) +
+                (SELECT COUNT(*) FROM gastos_recurrentes
+                 WHERE user_id = ? AND parte_metodo = ?) +
+                (SELECT COUNT(*) FROM plantillas_gasto
+                 WHERE user_id = ? AND parte_metodo = ?) +
+                (SELECT COUNT(*) FROM gastos
+                 WHERE user_id = ? AND parte_metodo = ? AND periodo_inicio = ? AND periodo_fin = ?) +
+                (SELECT COUNT(*) FROM asignaciones a
+                 JOIN ingresos i ON i.id = a.ingreso_id
+                 WHERE a.user_id = ? AND a.categoria = ? AND i.periodo_inicio = ? AND i.periodo_fin = ?)'
+        );
+        $stmt->execute([
+            $userId, $name, $name,
+            $userId, $name,
+            $userId, $name,
+            $userId, $name, $inicio, $fin,
+            $userId, $name, $inicio, $fin,
+        ]);
+
+        return (int) $stmt->fetchColumn() > 0;
     }
 
     /**

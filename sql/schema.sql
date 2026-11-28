@@ -348,7 +348,7 @@ CREATE TABLE `metodo_categorias` (
     `metodo_id` BIGINT UNSIGNED NOT NULL,
     `nombre` VARCHAR(80) NOT NULL,
     `porcentaje` TINYINT UNSIGNED NULL,
-    `tipo` ENUM('controlada', 'ahorro', 'inversion', 'donacion', 'compartir', 'no_controlado') NOT NULL,
+    `tipo` ENUM('controlada', 'ahorro', 'inversion', 'donacion', 'compartir', 'no_controlado', 'mejora') NOT NULL,
     `orden` TINYINT UNSIGNED NOT NULL DEFAULT 0,
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -492,6 +492,7 @@ CREATE TABLE `gastos_recurrentes` (
     `parte_metodo` VARCHAR(60) NOT NULL,
     `subcategoria_id` BIGINT UNSIGNED NULL,
     `deuda_id` BIGINT UNSIGNED NULL,
+    `tarjeta_id` BIGINT UNSIGNED NULL,
     `es_suscripcion` TINYINT(1) NOT NULL DEFAULT 0,
     `proveedor` VARCHAR(80) NULL,
     `prueba_hasta` DATE NULL,
@@ -509,6 +510,7 @@ CREATE TABLE `gastos_recurrentes` (
     KEY `idx_gastos_recurrentes_proxima_ejecucion` (`proxima_ejecucion`),
     KEY `idx_gastos_recurrentes_subcategoria_id` (`subcategoria_id`),
     KEY `idx_gastos_recurrentes_deuda_id` (`deuda_id`),
+    KEY `idx_gastos_recurrentes_tarjeta_id` (`tarjeta_id`),
     CONSTRAINT `fk_gastos_recurrentes_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_gastos_recurrentes_subcategoria` FOREIGN KEY (`subcategoria_id`) REFERENCES `subcategorias` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -537,6 +539,9 @@ CREATE TABLE `gastos` (
     `confirmado` TINYINT(1) NOT NULL DEFAULT 1,
     `es_recurrente` TINYINT(1) NOT NULL DEFAULT 0,
     `gasto_recurrente_id` BIGINT UNSIGNED NULL,
+    `tarjeta_id` BIGINT UNSIGNED NULL,
+    `tarjeta_monto_centavos` BIGINT NULL,
+    `tarjeta_monto_principal_centavos` BIGINT NULL,
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
@@ -545,6 +550,7 @@ CREATE TABLE `gastos` (
     KEY `idx_gastos_user_estado` (`user_id`, `estado`),
     KEY `idx_gastos_subcategoria_id` (`subcategoria_id`),
     KEY `idx_gastos_gasto_recurrente_id` (`gasto_recurrente_id`),
+    KEY `idx_gastos_tarjeta_id` (`tarjeta_id`),
     FULLTEXT KEY `ft_gastos_nota_subcategoria` (`nota`, `subcategoria_nombre`),
     CONSTRAINT `fk_gastos_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_gastos_subcategoria` FOREIGN KEY (`subcategoria_id`) REFERENCES `subcategorias` (`id`) ON DELETE SET NULL,
@@ -1104,6 +1110,15 @@ CREATE TABLE `deudas` (
     `origen_cuenta_id` BIGINT UNSIGNED NULL,
     `origen_meta_id` BIGINT UNSIGNED NULL,
     `retiro_ahorro_id` BIGINT UNSIGNED NULL,
+    `banco` VARCHAR(80) NULL,
+    `marca` VARCHAR(40) NULL,
+    `ultimos4` CHAR(4) NULL,
+    `titular` VARCHAR(120) NULL,
+    `limite_credito_centavos` BIGINT NULL,
+    `gat` DECIMAL(6,2) NULL,
+    `dia_corte` TINYINT UNSIGNED NULL,
+    `dia_pago` TINYINT UNSIGNED NULL,
+    `notas` VARCHAR(255) NULL,
     `monto_total_principal_centavos` BIGINT NULL,
     `saldo_actual_principal_centavos` BIGINT NULL,
     `pago_minimo_principal_centavos` BIGINT NULL,
@@ -1111,11 +1126,13 @@ CREATE TABLE `deudas` (
     `pago_minimo_centavos` BIGINT NULL,
     `fecha_limite` DATE NULL,
     `activa` TINYINT(1) NOT NULL DEFAULT 1,
+    `archivada_at` DATETIME NULL,
     `portada_path` VARCHAR(80) NULL,
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     KEY `idx_deudas_user_activa` (`user_id`, `activa`),
+    KEY `idx_deudas_user_tarjeta` (`user_id`, `origen`, `archivada_at`),
     KEY `idx_deudas_retiro` (`retiro_ahorro_id`),
     CONSTRAINT `fk_deudas_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_deudas_origen_cuenta` FOREIGN KEY (`origen_cuenta_id`) REFERENCES `cuentas_ahorro` (`id`) ON DELETE SET NULL,
@@ -1126,6 +1143,14 @@ CREATE TABLE `deudas` (
 ALTER TABLE `gastos_recurrentes`
     ADD CONSTRAINT `fk_gastos_recurrentes_deuda`
         FOREIGN KEY (`deuda_id`) REFERENCES `deudas` (`id`) ON DELETE SET NULL;
+
+ALTER TABLE `gastos_recurrentes`
+    ADD CONSTRAINT `fk_gastos_recurrentes_tarjeta`
+        FOREIGN KEY (`tarjeta_id`) REFERENCES `deudas` (`id`) ON DELETE SET NULL;
+
+ALTER TABLE `gastos`
+    ADD CONSTRAINT `fk_gastos_tarjeta`
+        FOREIGN KEY (`tarjeta_id`) REFERENCES `deudas` (`id`) ON DELETE SET NULL;
 
 CREATE TABLE `pagos_deuda` (
     `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

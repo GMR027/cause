@@ -266,6 +266,60 @@
             });
         }
 
+        // Presets del reparto: agregan una categoría con su tipo sugerido.
+        customForm.querySelectorAll('[data-reparto-preset]').forEach((preset) => {
+            preset.addEventListener('click', () => {
+                if (!rows || !template) {
+                    return;
+                }
+
+                const presetName = (preset.getAttribute('data-name') || '').trim().toLowerCase();
+                const existing = Array.from(rows.querySelectorAll('[data-custom-field="nombre"]'))
+                    .find((input) => input.value.trim().toLowerCase() === presetName);
+
+                if (existing) {
+                    const percent = existing.closest('[data-custom-row]')?.querySelector('[data-custom-percent]');
+
+                    if (percent) {
+                        percent.focus();
+                        percent.select();
+                    }
+
+                    return;
+                }
+
+                if (rowCount() >= maxRows) {
+                    return;
+                }
+
+                const html = template.innerHTML.replace(/__INDEX__/g, String(nextIndex));
+                nextIndex += 1;
+                rows.insertAdjacentHTML('beforeend', html);
+
+                const last = rows.lastElementChild;
+
+                if (last) {
+                    const name = last.querySelector('[data-custom-field="nombre"]');
+                    const type = last.querySelector('[data-custom-type]');
+                    const percent = last.querySelector('[data-custom-percent]');
+
+                    if (name) {
+                        name.value = preset.getAttribute('data-name') || '';
+                    }
+
+                    if (type) {
+                        type.value = preset.getAttribute('data-type') || 'controlada';
+                    }
+
+                    if (percent) {
+                        percent.focus();
+                    }
+                }
+
+                refresh();
+            });
+        });
+
         customForm.addEventListener('click', (event) => {
             const button = event.target instanceof Element ? event.target.closest('[data-custom-remove]') : null;
 

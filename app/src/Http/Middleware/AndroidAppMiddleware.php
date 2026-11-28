@@ -29,10 +29,13 @@ final class AndroidAppMiddleware implements MiddlewareInterface
             $user = AuthService::user();
             $service->recordVisit($user !== null ? (int) $user['id'] : null);
             $latest = $service->latest();
+            $shared = ['androidApp' => $app];
 
             if (AndroidAppService::isOutdated($app['version'], $latest)) {
-                View::share(['androidUpdate' => ['instalada' => $app['version'], 'nueva' => (string) $latest['version']]]);
+                $shared['androidUpdate'] = ['instalada' => $app['version'], 'nueva' => (string) $latest['version']];
             }
+
+            View::share($shared);
         } catch (Throwable $exception) {
             Logger::warning('No se revisó la versión de la app Android', ['error' => $exception->getMessage()]);
         }

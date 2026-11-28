@@ -176,6 +176,7 @@
             set('recurrencia', item.frequency);
             set('proxima_ejecucion', item.next);
             set('parte_metodo', item.category);
+            set('tarjeta_id', item.card_id || '0');
             set('prueba_hasta', item.trial_until);
             set('recordatorio_dias', item.reminder_days);
             set('notas', item.notes);

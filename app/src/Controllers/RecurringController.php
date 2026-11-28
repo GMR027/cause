@@ -6,9 +6,11 @@ namespace Cauce\Controllers;
 
 use Cauce\Helpers\Flash;
 use Cauce\Helpers\View;
+use Cauce\Repositories\CreditCardRepository;
 use Cauce\Repositories\RecurringExpenseRepository;
 use Cauce\Repositories\SubcategoriaRepository;
 use Cauce\Services\AuthService;
+use Cauce\Services\CreditCardService;
 use Cauce\Services\GastoService;
 use Cauce\Services\PeriodoService;
 use DateTimeImmutable;
@@ -36,6 +38,8 @@ final class RecurringController
             'editing' => $editing,
             'categories' => $service->categoriasGasto($user),
             'subcategories' => (new SubcategoriaRepository())->allForUser((int) $user['id']),
+            'tarjetas' => (new CreditCardService())->selectable($user),
+            'preselectedCard' => (int) ($_GET['tarjeta_id'] ?? 0),
         ], 'layouts/app');
     }
 
@@ -105,6 +109,18 @@ final class RecurringController
             $subcategoryId = null;
         }
 
+        $tarjetaId = (int) input('tarjeta_id', '0');
+        $tarjetaId = $tarjetaId > 0 ? $tarjetaId : null;
+
+        if ($tarjetaId !== null) {
+            $card = (new CreditCardRepository())->findForUser($tarjetaId, (int) $user['id']);
+
+            if ($card === null || !empty($card['archivada_at'])) {
+                Flash::error('expenses.errors.card_unavailable');
+                redirect('/ajustes/recurrentes');
+            }
+        }
+
         if ($id !== null && $repo->findForUser($id, (int) $user['id']) === null) {
             Flash::error('expenses.errors.not_found');
             redirect('/ajustes/recurrentes');
@@ -138,7 +154,9 @@ final class RecurringController
                 $part,
                 $subcategoryId,
                 $recurrence,
-                $nextUtc
+                $nextUtc,
+                null,
+                $tarjetaId
             );
             Flash::success('expenses.flash.recurring_created');
             \Cauce\Services\MoneyFxService::queue($user, 'remind', (int) $amount, (string) input('moneda', ''), 'remind_recurring');
@@ -152,7 +170,8 @@ final class RecurringController
                 $part,
                 $subcategoryId,
                 $recurrence,
-                $nextUtc
+                $nextUtc,
+                $tarjetaId
             );
             Flash::success('expenses.flash.recurring_updated');
         }

@@ -163,6 +163,14 @@ $dateLabel = static function (?string $value): string {
                                             . (!empty($debt['origen_meta_nombre']) ? ' → ' . (string) $debt['origen_meta_nombre'] : '')])
                                         : __('debts.origin.types.' . $debtOrigin)) ?>
                                 </span>
+                                <?php if ($debtOrigin === 'tarjeta' && (!empty($debt['banco']) || !empty($debt['ultimos4']))): ?>
+                                    <span class="badge text-bg-light border">
+                                        <?= e((string) ($debt['banco'] ?? '')) ?>
+                                        <?php if (!empty($debt['ultimos4'])): ?>
+                                            · •••• <?= e((string) $debt['ultimos4']) ?>
+                                        <?php endif; ?>
+                                    </span>
+                                <?php endif; ?>
                             <?php endif; ?>
                         </div>
                     </div>
@@ -211,24 +219,30 @@ $dateLabel = static function (?string $value): string {
                             <?= e(__('debts.pay')) ?>
                         </button>
                     <?php endif; ?>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-debt-edit
-                            data-id="<?= (int) $debt['id'] ?>"
-                            data-name="<?= e((string) $debt['nombre']) ?>"
-                            data-total="<?= e($amountRaw) ?>"
-                            data-balance="<?= e($balanceRaw) ?>"
-                            data-rate="<?= e((string) ($debt['tasa_interes'] ?? '')) ?>"
-                            data-minimum="<?= $debt['pago_minimo_centavos'] !== null ? e(number_format((int) $debt['pago_minimo_centavos'] / 100, 2, '.', '')) : '' ?>"
-                            data-limit="<?= e((string) ($debt['fecha_limite'] ?? '')) ?>"
-                            data-currency="<?= e((string) ($debt['moneda'] ?? 'MXN')) ?>"
-                            data-bs-toggle="offcanvas" data-bs-target="#debtForm">
-                        <?= e(__('common.actions.edit')) ?>
-                    </button>
-                    <form method="post" action="/deudas/eliminar" class="m-0"
-                          data-confirm="<?= e(__('debts.confirm_delete')) ?>" data-confirm-danger>
-                        <?= csrf_field() ?>
-                        <input type="hidden" name="id" value="<?= (int) $debt['id'] ?>">
-                        <button type="submit" class="btn btn-sm btn-outline-danger"><?= e(__('common.actions.delete')) ?></button>
-                    </form>
+                    <?php if ($debtOrigin === 'tarjeta'): ?>
+                        <a href="/tarjetas/ver?id=<?= (int) $debt['id'] ?>" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-credit-card-2-front me-1" aria-hidden="true"></i><?= e(__('cards.show.open')) ?>
+                        </a>
+                    <?php else: ?>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-debt-edit
+                                data-id="<?= (int) $debt['id'] ?>"
+                                data-name="<?= e((string) $debt['nombre']) ?>"
+                                data-total="<?= e($amountRaw) ?>"
+                                data-balance="<?= e($balanceRaw) ?>"
+                                data-rate="<?= e((string) ($debt['tasa_interes'] ?? '')) ?>"
+                                data-minimum="<?= $debt['pago_minimo_centavos'] !== null ? e(number_format((int) $debt['pago_minimo_centavos'] / 100, 2, '.', '')) : '' ?>"
+                                data-limit="<?= e((string) ($debt['fecha_limite'] ?? '')) ?>"
+                                data-currency="<?= e((string) ($debt['moneda'] ?? 'MXN')) ?>"
+                                data-bs-toggle="offcanvas" data-bs-target="#debtForm">
+                            <?= e(__('common.actions.edit')) ?>
+                        </button>
+                        <form method="post" action="/deudas/eliminar" class="m-0"
+                              data-confirm="<?= e(__('debts.confirm_delete')) ?>" data-confirm-danger>
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="id" value="<?= (int) $debt['id'] ?>">
+                            <button type="submit" class="btn btn-sm btn-outline-danger"><?= e(__('common.actions.delete')) ?></button>
+                        </form>
+                    <?php endif; ?>
                 </div>
             </article>
         <?php endforeach; ?>

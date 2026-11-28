@@ -18,6 +18,7 @@ use Cauce\Controllers\AppController;
 use Cauce\Controllers\AuthController;
 use Cauce\Controllers\CalendarController;
 use Cauce\Controllers\CoverController;
+use Cauce\Controllers\CreditCardController;
 use Cauce\Controllers\CurrencyController;
 use Cauce\Controllers\DebtController;
 use Cauce\Controllers\DonationController;
@@ -180,6 +181,7 @@ $router->group('', static function (Router $routes): void {
     $routes->post('/ingresos/nuevo', [IncomeController::class, 'store']);
     $routes->get('/ingresos/acreditar', [IncomeController::class, 'acreditar']);
     $routes->post('/ingresos/acreditar', [IncomeController::class, 'finalizar']);
+    $routes->post('/ingresos/reparto/personalizar', [IncomeController::class, 'customizeSplit']);
     $routes->get('/ingresos/ver', [IncomeController::class, 'show']);
     $routes->post('/ingresos/editar', [IncomeController::class, 'update']);
     $routes->post('/ingresos/eliminar', [IncomeController::class, 'destroy']);
@@ -327,6 +329,16 @@ $router->group('', static function (Router $routes): void {
     $routes->post('/compartir', [SharingController::class, 'store']);
     $routes->post('/compartir/editar', [SharingController::class, 'update']);
     $routes->post('/compartir/eliminar', [SharingController::class, 'delete']);
+
+    // Tarjetas de crédito
+    $routes->get('/tarjetas', [CreditCardController::class, 'index']);
+    $routes->get('/tarjetas/ver', [CreditCardController::class, 'show']);
+    $routes->post('/tarjetas', [CreditCardController::class, 'store']);
+    $routes->post('/tarjetas/actualizar', [CreditCardController::class, 'update']);
+    $routes->post('/tarjetas/archivar', [CreditCardController::class, 'archive']);
+    $routes->post('/tarjetas/reactivar', [CreditCardController::class, 'unarchive']);
+    $routes->post('/tarjetas/eliminar', [CreditCardController::class, 'delete']);
+    $routes->post('/tarjetas/pagar', [CreditCardController::class, 'pay']);
 
     // Deudas
     $routes->get('/deudas', [DebtController::class, 'index']);

@@ -208,6 +208,11 @@ final class DebtController
     {
         $message = $exception->getMessage();
 
+        if (str_starts_with($message, 'cards.errors.')) {
+            Flash::error($message);
+            return;
+        }
+
         $key = match (true) {
             $message === 'sin_tasa' => 'currency.errors.no_rate',
             $message === 'sin_ingreso' => 'debts.errors.no_income',

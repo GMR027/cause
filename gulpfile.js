@@ -41,6 +41,7 @@ const paths = {
         'assets/js/87-covers.js',
         'assets/js/86-donation-fx.js',
         'assets/js/88-debts.js',
+        'assets/js/89-cards.js',
         'assets/js/89-debt-paid.js',
         'assets/js/89-reports.js',
         'assets/js/90-calendar.js',

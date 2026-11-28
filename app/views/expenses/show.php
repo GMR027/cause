@@ -3,6 +3,7 @@
 $gasto = $gasto ?? [];
 $tags = $tags ?? [];
 $recurring = $recurring ?? null;
+$tarjeta = $tarjeta ?? null;
 $editable = (bool) ($editable ?? false);
 $gastoId = (int) ($gasto['id'] ?? 0);
 $state = (string) ($gasto['estado'] ?? 'asignado');
@@ -60,6 +61,17 @@ $stateClass = [
                 <dd class="col-7 mb-2">
                     <?= e($gasto['medio_pago'] !== null ? __('expenses.mediums.' . (string) $gasto['medio_pago']) : '—') ?>
                 </dd>
+
+                <?php if ($tarjeta !== null): ?>
+                    <dt class="col-5 text-secondary fw-normal"><?= e(__('expenses.show.card')) ?></dt>
+                    <dd class="col-7 mb-2">
+                        <a href="/tarjetas/ver?id=<?= (int) $tarjeta['id'] ?>" class="text-decoration-none">
+                            <?= e((string) $tarjeta['nombre']) ?>
+                            <?php if (!empty($tarjeta['banco'])): ?> · <?= e((string) $tarjeta['banco']) ?><?php endif; ?>
+                            <?php if (!empty($tarjeta['ultimos4'])): ?> · •••• <?= e((string) $tarjeta['ultimos4']) ?><?php endif; ?>
+                        </a>
+                    </dd>
+                <?php endif; ?>
 
                 <?php if (!empty($gasto['monto_total_compartido_centavos'])): ?>
                     <dt class="col-5 text-secondary fw-normal"><?= e(__('expenses.show.shared_total')) ?></dt>

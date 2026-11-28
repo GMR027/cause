@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cauce\Services;
 
 use Cauce\Config\Database;
+use Cauce\Repositories\CreditCardRepository;
 use Cauce\Repositories\DebtRepository;
 use Cauce\Repositories\RecurringExpenseRepository;
 use Cauce\Repositories\UserRepository;
@@ -50,6 +51,7 @@ final class DebtService
         $today = (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d');
         $totalOriginal = 0;
         $totalBalance = 0;
+        $cardService = new CreditCardService();
 
         foreach ($debts as &$debt) {
             $original = max(0, (int) $debt['monto_total_centavos']);
@@ -61,6 +63,10 @@ final class DebtService
             $limit = $debt['fecha_limite'] !== null ? (string) $debt['fecha_limite'] : null;
             $reminderDate = $reminder !== null ? (string) $reminder['proxima_ejecucion'] : null;
             $next = $this->earliest($limit, $reminderDate);
+
+            if ((string) ($debt['origen'] ?? '') === 'tarjeta') {
+                $next = $this->earliest($next, $cardService->nextPaymentDate($debt, $user));
+            }
 
             $debt['original_centavos'] = $original;
             $debt['saldo_centavos'] = $balance;
@@ -193,6 +199,14 @@ final class DebtService
     {
         $debt = $this->requireDebt($user, $id);
         $userId = (int) $user['id'];
+
+        if ((string) ($debt['origen'] ?? '') === 'tarjeta'
+            && ((int) ($debt['saldo_actual_centavos'] ?? 0) > 0
+                || (new CreditCardRepository($this->db))->hasChargesOrPayments($id, $userId))
+        ) {
+            throw new InvalidArgumentException('cards.errors.has_history');
+        }
+
         (new CoverService())->forget($userId, 'deuda', $id);
         $this->db->beginTransaction();
 
@@ -599,7 +613,7 @@ final class DebtService
             $type = (string) ($category['tipo'] ?? '');
             $name = mb_strtolower((string) ($category['nombre'] ?? ''));
 
-            return $type === 'controlada' || str_contains($name, 'deuda');
+            return in_array($type, ['controlada', 'mejora'], true) || str_contains($name, 'deuda');
         }));
     }
 

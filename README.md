@@ -263,6 +263,7 @@ Los placeholders de finanzas, herramientas y admin se resuelven desde `navigatio
 - `sql/schema.sql` es **reejecutable y destructivo**.
 - Para instalaciones existentes, `sql/migrations/20261113_phase7.sql` aplica los cambios de Fase 7, `sql/migrations/20261113_phase8.sql` los de Fase 8, `sql/migrations/20261113_phase9.sql` los de Fase 9, `sql/migrations/20261113_phase10.sql` los de Fase 10 y `sql/migrations/20261113_phase11.sql` los de Fase 11 y `sql/migrations/20261113_support.sql` los del sistema de soporte, sin recrear la base. Después de aplicar las migraciones, ejecuta `sql/seed.sql` para sembrar documentos legales y lecciones iniciales.
 - `sql/seed.sql` es **idempotente**: 5 métodos, 23 categorías (incluye Donación opcional en 50/30/20 y 70/20/10), documentos legales 1.0 y 6 lecciones contextuales en español e inglés.
+- `sql/migrations/20261122_tipo_mejora.sql` agrega el tipo de categoría `mejora` (gasto planificado en aprendizaje o desarrollo personal). No reclasifica datos existentes: se elige al editar un método propio en Ajustes → Ingreso → Método.
 - Cada usuario recibe 16 subcategorías semilla (9 Necesidades + 7 Deseos).
 - `users` incluye `onboarding_estado`, `tema_*`, `modo_discreto`, `tipo_ingreso`, `recurrencia`, `recurrencia_anterior`, `recurrencia_cambio_desde`, `extra_reparto_json`, `estado`, `pin_hash`, `must_change_password`, `analytics_opt_out` y `last_login_at`.
 - `estados_cuenta` guarda MIME, checksum, tipo y ruta privada; `estados_cuenta_consentimientos` registra la aceptación del aviso. `analytics_eventos` no guarda montos ni notas. `legal_documentos` y `legal_aceptaciones` versionan privacidad, términos y aviso. `login_attempts` limita intentos y `export_tokens` emite enlaces ARCO de un solo uso.
@@ -289,13 +290,15 @@ Los placeholders de finanzas, herramientas y admin se resuelven desde `navigatio
 | 70/20/10 | Gastos 70 · Ahorro 20 · Deudas/Inversión 10 · Donación opcional |
 | Kakebo | Sin porcentajes fijos (no elegible en onboarding) |
 
+Los métodos propios permiten elegir el tipo de cada categoría: `controlada` o `mejora` (gasto planificado en aprendizaje, formación o desarrollo personal), `ahorro`, `inversión`, `donación` y `compartir`. `mejora` se comporta como `controlada` para gastos, subcategorías, disponible y cumplimiento, pero se etiqueta y reporta aparte.
+
 ## Gastos
 
 ### Registro manual
 
 - `/gastos/nuevo` (pantalla de flujo): monto, parte del método y fecha.
 - **Bloqueo sin ingreso**: si no hay ingresos en el período actual, se muestra el mensaje y el CTA a `/ingresos/nuevo`. Los recurrentes están exentos.
-- **Más detalles**: subcategoría (solo para partes `controlada`), nota, foto, compartido, medio de pago y tags.
+- **Más detalles**: subcategoría (solo para partes `controlada` o `mejora`), nota, foto, compartido, medio de pago y tags.
   - **Compartido**: se guarda el total y “mi parte”; solo “mi parte” descuenta.
   - **Subcategoría**: se sugiere por parte recordada e historial; sin subcategoría se agrupa como “Sin clasificar”. Se guarda `subcategoria_nombre` como snapshot.
   - **Tags**: máximo 5, normalizados a minúsculas y sin acentos. Autocompletado con los tags existentes.
@@ -379,7 +382,7 @@ Tres paneles separados, accesibles desde la sección **FINANZAS** del sidebar/dr
 - **Donar**: monto, causa libre opcional, fecha y `es_extra`.
   - Normal: descuenta del disponible de donación.
   - Extra: no descuenta.
-- **Activar donación**: para métodos sin categoría de donación (50/30/20 y 70/20/10), se añade `Donación` con el porcentaje elegido y se reduce la mayor categoría controlada. Aplica solo a ingresos futuros. Mientras no se active, solo se permiten donaciones extra.
+- **Activar donación**: para métodos sin categoría de donación (50/30/20 y 70/20/10), se añade `Donación` con el porcentaje elegido y se reduce la mayor categoría de gasto (controlada o mejora). Aplica solo a ingresos futuros. Mientras no se active, solo se permiten donaciones extra.
 - Cinco frascos ya incluye Donación 10 % y Seis sobres 5 %.
 
 ### Versiones del método
@@ -403,7 +406,7 @@ Cada tarjeta abre su panel. Los montos respetan el modo discreto.
   - Al registrar después de una pausa, la racha continúa donde estaba. Al reiniciar tras una rotura, vuelve a 1 y conserva `mejor_racha`.
   - Si el switch de gamificación está apagado, la racha se congela: no se evalúan los períodos apagados.
 - **Niveles**: `Constante` (0–49), `Equilibrado` (50–69), `Disciplinado` (70–89) y `Consolidado` (90–100). Se calculan con los últimos 3 períodos cerrados.
-  - Categorías controladas: cumplimiento si no se excede lo asignado.
+  - Categorías de gasto (`controlada` o `mejora`): cumplimiento si no se excede lo asignado.
   - Ahorro, inversión y donación: cumplimiento por tipo, comparando lo aportado contra lo asignado. Las aportaciones no están etiquetadas por categoría, así que se agregan por tipo (ej. Seis sobres suma Ahorro LP + Educación).
   - `niveles.detalle_json` guarda el desglose y lo que falta para el siguiente nivel. El nivel es privado y solo se muestra en Perfil y `/logros`. Las bajadas de nivel no generan avisos.
 - **Badges**: solo `primera_meta`, `primer_mes_completo`, `emergencia_50`, `emergencia_100` y `racha_30`. La celebración es un modal ligero de 1–2 s, una sola vez por hito y con opción de saltar. Nunca se envía por Web Push.
@@ -485,7 +488,7 @@ Cada tarjeta abre su panel. Los montos respetan el modo discreto.
 - Registrar pago:
   - fecha libre; si se registra como gasto, debe caer en el período actual y existir ingreso;
   - descuenta el saldo y deja `activa=0` al llegar a cero;
-  - si se registra como gasto, usa una categoría controlada o una que contenga “Deuda” (ej. Deudas/Inversión en 70/20/10);
+  - si se registra como gasto, usa una categoría controlada o de mejora, o una que contenga “Deuda” (ej. Deudas/Inversión en 70/20/10);
   - rechaza pagos mayores al saldo.
 - Al eliminar una deuda se eliminan sus pagos y recordatorios; los gastos históricos permanecen.
 - En el formulario de gasto, “De deuda” permite sumar el exceso a una deuda existente o crear una nueva.
@@ -515,7 +518,7 @@ Cada tarjeta abre su panel. Los montos respetan el modo discreto.
 ## Proyección de fin de período
 
 - Cálculo aritmético con los días del período en la zona horaria del usuario.
-- En Inicio: resumen de gasto proyectado y hasta dos categorías controladas en riesgo.
+- En Inicio: resumen de gasto proyectado y hasta dos categorías de gasto en riesgo.
 - En el detalle de categoría: proyección de gasto, disponible estimado y fecha de agotamiento.
 - Si ya se agotó, se indica “ya se agotó” en lugar de una fecha pasada.
 

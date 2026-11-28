@@ -5,6 +5,9 @@ $recurrings = $recurrings ?? [];
 $editing = $editing ?? null;
 $categories = $categories ?? [];
 $subcategories = $subcategories ?? [];
+$tarjetas = $tarjetas ?? [];
+$preselectedCard = (int) ($preselectedCard ?? 0);
+$selectedCard = (int) ($editing['tarjeta_id'] ?? $preselectedCard);
 $timezone = new DateTimeZone((string) ($currentUser['zona_horaria'] ?? config('app.timezone', 'UTC')));
 $isEditing = $editing !== null;
 $nextDate = '';
@@ -103,6 +106,26 @@ if ($editing !== null) {
                     </select>
                 </div>
 
+                <div class="mb-3">
+                    <label class="form-label small" for="recurring-card"><?= e(__('expenses.recurring.card')) ?></label>
+                    <?php if ($tarjetas === []): ?>
+                        <p class="small text-secondary mb-1"><?= e(__('expenses.recurring.card_empty')) ?></p>
+                        <a href="/tarjetas" class="small"><?= e(__('expenses.form.card_create')) ?></a>
+                    <?php else: ?>
+                        <select class="form-select" id="recurring-card" name="tarjeta_id">
+                            <option value="0"><?= e(__('expenses.form.card_none')) ?></option>
+                            <?php foreach ($tarjetas as $tarjeta): ?>
+                                <option value="<?= (int) $tarjeta['id'] ?>" <?= $selectedCard === (int) $tarjeta['id'] ? 'selected' : '' ?>>
+                                    <?= e((string) $tarjeta['nombre']) ?>
+                                    <?php if (!empty($tarjeta['banco'])): ?> · <?= e((string) $tarjeta['banco']) ?><?php endif; ?>
+                                    <?php if (!empty($tarjeta['ultimos4'])): ?> · •••• <?= e((string) $tarjeta['ultimos4']) ?><?php endif; ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <div class="form-text"><?= e(__('expenses.recurring.card_hint')) ?></div>
+                    <?php endif; ?>
+                </div>
+
                 <div class="row g-2 mb-3">
                     <div class="col-6">
                         <label class="form-label small" for="recurrencia"><?= e(__('expenses.recurring.recurrence')) ?></label>
@@ -162,6 +185,11 @@ if ($editing !== null) {
                                     · <?= e(__('onboarding.recurrencia.' . (string) $recurring['recurrencia'])) ?>
                                     · <?= e(__('expenses.recurring.next_short')) ?>:
                                     <?= e(format_date($recurring['proxima_ejecucion'] ?? null)) ?>
+                                    <?php if (!empty($recurring['tarjeta_id'])): ?>
+                                        · <i class="bi bi-credit-card-2-front" aria-hidden="true"></i>
+                                        <?= e((string) ($recurring['tarjeta_nombre'] ?? '')) ?>
+                                        <?php if (!empty($recurring['tarjeta_ultimos4'])): ?>•••• <?= e((string) $recurring['tarjeta_ultimos4']) ?><?php endif; ?>
+                                    <?php endif; ?>
                                 </span>
                             </div>
 

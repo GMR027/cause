@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cauce\Controllers;
 
 use Cauce\Helpers\Flash;
+use Cauce\Repositories\CreditCardRepository;
 use Cauce\Repositories\RecurringExpenseRepository;
 use Cauce\Services\AuthService;
 use Cauce\Services\CurrencyService;
@@ -114,6 +115,17 @@ final class SubscriptionController
             }
         }
 
+        $tarjetaId = (int) input('tarjeta_id', '0');
+        $tarjetaId = $tarjetaId > 0 ? $tarjetaId : null;
+
+        if ($error === null && $tarjetaId !== null) {
+            $card = (new CreditCardRepository())->findForUser($tarjetaId, (int) $user['id']);
+
+            if ($card === null || !empty($card['archivada_at'])) {
+                $error = 'expenses.errors.card_unavailable';
+            }
+        }
+
         if ($error !== null) {
             Flash::error($error);
             redirect(self::BACK);
@@ -126,7 +138,7 @@ final class SubscriptionController
                 $currency = (new CurrencyService())->validateCode(
                     trim((string) input('moneda', '')) !== '' ? (string) input('moneda', '') : (string) ($user['moneda_activa'] ?? 'MXN')
                 );
-                $id = $repo->create((int) $user['id'], mb_substr($name, 0, 120), $amount, $currency, $variable, $part, null, $recurrence, $nextUtc);
+                $id = $repo->create((int) $user['id'], mb_substr($name, 0, 120), $amount, $currency, $variable, $part, null, $recurrence, $nextUtc, null, $tarjetaId);
             } else {
                 $existing = $repo->findForUser($id, (int) $user['id']);
                 $repo->update(
@@ -138,7 +150,8 @@ final class SubscriptionController
                     $part,
                     $existing['subcategoria_id'] !== null ? (int) $existing['subcategoria_id'] : null,
                     $recurrence,
-                    $nextUtc
+                    $nextUtc,
+                    $tarjetaId
                 );
             }
 

@@ -182,12 +182,16 @@ final class CurrencyRecalculationService
     private function recalcGastos(int $userId, string $principal): void
     {
         $stmt = $this->db->prepare(
-            'SELECT id, monto_centavos, monto_total_compartido_centavos, moneda, fecha
-             FROM gastos WHERE user_id = ?'
+            'SELECT g.id, g.monto_centavos, g.monto_total_compartido_centavos, g.moneda, g.fecha,
+                    g.tarjeta_monto_centavos, t.moneda AS tarjeta_moneda
+             FROM gastos g
+             LEFT JOIN deudas t ON t.id = g.tarjeta_id
+             WHERE g.user_id = ?'
         );
         $stmt->execute([$userId]);
         $update = $this->db->prepare(
-            'UPDATE gastos SET monto_principal_centavos = ?, monto_total_compartido_principal_centavos = ? WHERE id = ?'
+            'UPDATE gastos SET monto_principal_centavos = ?, monto_total_compartido_principal_centavos = ?,
+                tarjeta_monto_principal_centavos = ? WHERE id = ?'
         );
 
         foreach ($stmt->fetchAll() as $row) {
@@ -208,9 +212,18 @@ final class CurrencyRecalculationService
                         substr((string) $row['fecha'], 0, 10)
                     )['centavos']
                     : null;
-                $update->execute([$amount, $shared, (int) $row['id']]);
+                $cardPrincipal = $row['tarjeta_monto_centavos'] !== null && $row['tarjeta_moneda'] !== null
+                    ? $this->currency->convert(
+                        ['id' => $userId, 'moneda_activa' => $principal],
+                        (int) $row['tarjeta_monto_centavos'],
+                        (string) $row['tarjeta_moneda'],
+                        $principal,
+                        substr((string) $row['fecha'], 0, 10)
+                    )['centavos']
+                    : null;
+                $update->execute([$amount, $shared, $cardPrincipal, (int) $row['id']]);
             } catch (RuntimeException) {
-                $update->execute([null, null, (int) $row['id']]);
+                $update->execute([null, null, null, (int) $row['id']]);
             }
         }
     }

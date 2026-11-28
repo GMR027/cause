@@ -165,7 +165,7 @@ final class AppController
                 continue;
             }
 
-            $isSpending = in_array((string) $category['tipo'], ['controlada', 'no_controlado'], true);
+            $isSpending = in_array((string) $category['tipo'], ['controlada', 'mejora', 'no_controlado'], true);
             $state = match (true) {
                 $isSpending && $used > $assigned => 'excedido',
                 $used >= $assigned => 'cumplido',

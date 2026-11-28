@@ -12,6 +12,8 @@ $metas = $metas ?? [];
 $bolsas = $bolsas ?? [];
 $wishes = $wishes ?? [];
 $errors = $errors ?? [];
+$editor = $editor ?? ['name' => '', 'rows' => [], 'types' => []];
+$allPending = (bool) ($allPending ?? false);
 $currency = (string) ($ingreso['moneda'] ?? 'MXN');
 $principal = (string) ($currentUser['moneda_activa'] ?? $currency);
 $methodKey = $method !== null ? 'onboarding.methods.' . (string) $method['codigo'] . '.name' : '';
@@ -22,6 +24,7 @@ $hasPayments = $debts !== [] || $metas !== [] || $bolsas !== [] || $wishes !== [
 $money = static fn (int $cents, string $code): string => format_money($cents, $code);
 $sectionIcons = [
     'controlada' => 'bi-cart',
+    'mejora' => 'bi-stars',
     'ahorro' => 'bi-piggy-bank',
     'inversion' => 'bi-graph-up-arrow',
     'donacion' => 'bi-heart',
@@ -32,6 +35,13 @@ $sectionIcons = [
     <span class="badge phase-badge mb-2"><?= e(__('income.acreditar.badge')) ?></span>
     <h1 class="h4 mb-1"><?= e(__('income.acreditar.heading')) ?></h1>
     <p class="text-secondary mb-3"><?= e(__('income.acreditar.subtitle')) ?></p>
+
+    <div class="d-flex justify-content-end mb-3">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="offcanvas"
+                data-bs-target="#splitEditor">
+            <i class="bi bi-sliders me-1" aria-hidden="true"></i><?= e(__('income.acreditar.customize')) ?>
+        </button>
+    </div>
 
     <div class="income-summary">
         <div>
@@ -246,4 +256,146 @@ $sectionIcons = [
             <button type="submit" class="btn btn-primary"><?= e(__('income.acreditar.save')) ?></button>
         </div>
     </form>
+</div>
+
+<div class="offcanvas offcanvas-bottom finance-sheet" tabindex="-1" id="splitEditor" aria-labelledby="splitEditorTitle">
+    <div class="offcanvas-header">
+        <div>
+            <span class="small text-secondary d-block"><?= e(__('income.acreditar.customize_kicker')) ?></span>
+            <h2 class="offcanvas-title h5 mb-0" id="splitEditorTitle"><?= e(__('income.acreditar.customize')) ?></h2>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="<?= e(__('common.actions.close')) ?>"></button>
+    </div>
+    <div class="offcanvas-body">
+        <form method="post" action="/ingresos/reparto/personalizar" data-custom-method-form
+              data-max-rows="<?= (int) \Cauce\Services\MethodService::CUSTOM_MAX_CATEGORIES ?>">
+            <?= csrf_field() ?>
+            <input type="hidden" name="ingreso_id" value="<?= (int) ($ingreso['id'] ?? 0) ?>">
+
+            <div class="mb-3">
+                <label class="form-label small" for="split_method_name"><?= e(__('income.acreditar.method_name')) ?></label>
+                <input type="text" class="form-control" id="split_method_name" name="nombre" maxlength="80"
+                       value="<?= e((string) ($editor['name'] ?? '')) ?>" required>
+                <div class="form-text"><?= e(__('income.acreditar.method_hint')) ?></div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <?php foreach ([
+                    ['key' => 'education', 'name' => __('income.acreditar.presets.education'), 'type' => 'mejora'],
+                    ['key' => 'improvement', 'name' => __('income.acreditar.presets.improvement'), 'type' => 'mejora'],
+                    ['key' => 'personal', 'name' => __('income.acreditar.presets.personal'), 'type' => 'mejora'],
+                    ['key' => 'health', 'name' => __('income.acreditar.presets.health'), 'type' => 'mejora'],
+                    ['key' => 'pets', 'name' => __('income.acreditar.presets.pets'), 'type' => 'controlada'],
+                    ['key' => 'emergency', 'name' => __('income.acreditar.presets.emergency'), 'type' => 'ahorro'],
+                ] as $preset): ?>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-reparto-preset
+                            data-name="<?= e((string) $preset['name']) ?>" data-type="<?= e((string) $preset['type']) ?>">
+                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i><?= e((string) $preset['name']) ?>
+                    </button>
+                <?php endforeach; ?>
+            </div>
+
+            <div class="custom-method-rows" data-custom-rows>
+                <?php foreach (array_values($editor['rows'] ?? []) as $index => $row): ?>
+                    <div class="custom-method-row" data-custom-row>
+                        <input type="hidden" name="categorias[<?= $index ?>][id]"
+                               value="<?= !empty($row['id']) ? (int) $row['id'] : '' ?>" data-custom-field="id">
+                        <div class="custom-method-name">
+                            <label class="form-label small mb-1" for="split_cat_name_<?= $index ?>"><?= e(__('settings.metodo.category_name')) ?></label>
+                            <input type="text" class="form-control" id="split_cat_name_<?= $index ?>"
+                                   name="categorias[<?= $index ?>][nombre]" maxlength="60"
+                                   value="<?= e((string) $row['nombre']) ?>" data-custom-field="nombre">
+                        </div>
+                        <div class="custom-method-type">
+                            <label class="form-label small mb-1" for="split_cat_type_<?= $index ?>"><?= e(__('settings.metodo.category_type')) ?></label>
+                            <select class="form-select" id="split_cat_type_<?= $index ?>"
+                                    name="categorias[<?= $index ?>][tipo]" data-custom-type>
+                                <?php foreach (($editor['types'] ?? []) as $type): ?>
+                                    <option value="<?= e((string) $type) ?>" <?= (string) $row['tipo'] === (string) $type ? 'selected' : '' ?>>
+                                        <?= e(ucfirst(__('income.types_category.' . (string) $type))) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="custom-method-percent">
+                            <label class="form-label small mb-1" for="split_cat_pct_<?= $index ?>"><?= e(__('settings.metodo.category_percent')) ?></label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" id="split_cat_pct_<?= $index ?>"
+                                       name="categorias[<?= $index ?>][porcentaje]" min="0" max="100" step="1"
+                                       value="<?= (int) $row['porcentaje'] ?>" data-custom-field="porcentaje" data-custom-percent>
+                                <span class="input-group-text">%</span>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-outline-danger custom-method-remove" data-custom-remove
+                                aria-label="<?= e(__('settings.metodo.remove_row')) ?>" title="<?= e(__('settings.metodo.remove_row')) ?>">
+                            <i class="bi bi-x-lg" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+
+            <template data-custom-template>
+                <div class="custom-method-row" data-custom-row>
+                    <input type="hidden" name="categorias[__INDEX__][id]" value="" data-custom-field="id">
+                    <div class="custom-method-name">
+                        <label class="form-label small mb-1" for="split_cat_name___INDEX__"><?= e(__('settings.metodo.category_name')) ?></label>
+                        <input type="text" class="form-control" id="split_cat_name___INDEX__"
+                               name="categorias[__INDEX__][nombre]" maxlength="60" value="" data-custom-field="nombre">
+                    </div>
+                    <div class="custom-method-type">
+                        <label class="form-label small mb-1" for="split_cat_type___INDEX__"><?= e(__('settings.metodo.category_type')) ?></label>
+                        <select class="form-select" id="split_cat_type___INDEX__"
+                                name="categorias[__INDEX__][tipo]" data-custom-type>
+                            <?php foreach (($editor['types'] ?? []) as $type): ?>
+                                <option value="<?= e((string) $type) ?>" <?= (string) $type === 'controlada' ? 'selected' : '' ?>>
+                                    <?= e(ucfirst(__('income.types_category.' . (string) $type))) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="custom-method-percent">
+                        <label class="form-label small mb-1" for="split_cat_pct___INDEX__"><?= e(__('settings.metodo.category_percent')) ?></label>
+                        <div class="input-group">
+                            <input type="number" class="form-control" id="split_cat_pct___INDEX__"
+                                   name="categorias[__INDEX__][porcentaje]" min="0" max="100" step="1"
+                                   value="" data-custom-field="porcentaje" data-custom-percent>
+                            <span class="input-group-text">%</span>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-outline-danger custom-method-remove" data-custom-remove
+                            aria-label="<?= e(__('settings.metodo.remove_row')) ?>" title="<?= e(__('settings.metodo.remove_row')) ?>">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </template>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+                <button type="button" class="btn btn-outline-secondary" data-custom-add>
+                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i><?= e(__('settings.metodo.add_row')) ?>
+                </button>
+                <span class="small text-secondary">
+                    <?= e(__('settings.ingreso.extra_total')) ?>:
+                    <span class="fw-semibold" data-custom-total>0</span>%
+                </span>
+            </div>
+
+            <p class="small text-secondary mt-3 mb-2"><?= e(__('settings.metodo.types_hint')) ?></p>
+
+            <label class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" name="aplicar_actual" value="1"
+                       <?= $allPending ? 'checked' : 'disabled' ?>>
+                <span class="form-check-label">
+                    <?= e(__('income.acreditar.apply_current')) ?>
+                    <span class="d-block small text-secondary"><?= e(__('income.acreditar.apply_current_hint')) ?></span>
+                </span>
+            </label>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1"><?= e(__('common.actions.save')) ?></button>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas">
+                    <?= e(__('common.actions.cancel')) ?>
+                </button>
+            </div>
+        </form>
+    </div>
 </div>

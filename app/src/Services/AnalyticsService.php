@@ -124,6 +124,7 @@ final class AnalyticsService
         $map = [
             '/calendario' => 'calendario',
             '/ahorro' => 'metas',
+            '/tarjetas' => 'tarjetas',
             '/deudas' => 'deudas',
             '/deseos' => 'deseos',
             '/estado-cuenta' => 'estado_cuenta',

@@ -102,6 +102,10 @@ final class SubscriptionService
             'reminder_days' => $row['recordatorio_dias'] !== null ? (int) $row['recordatorio_dias'] : null,
             'notes' => $row['notas'] !== null ? (string) $row['notas'] : null,
             'registered' => (int) ($row['es_suscripcion'] ?? 0) === 1,
+            'card_id' => !empty($row['tarjeta_id']) ? (int) $row['tarjeta_id'] : null,
+            'card_name' => $row['tarjeta_nombre'] ?? null,
+            'card_bank' => $row['tarjeta_banco'] ?? null,
+            'card_last4' => $row['tarjeta_ultimos4'] ?? null,
         ];
     }
 

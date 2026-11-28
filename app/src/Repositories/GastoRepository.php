@@ -24,7 +24,8 @@ final class GastoRepository
      *     parte_metodo: string, subcategoria_id: ?int, subcategoria_nombre: ?string,
      *     fecha: string, nota: ?string, foto_path: ?string, medio_pago: ?string,
      *     estado: string, fuente_exceso: string, confirmado: int,
-     *     es_recurrente: int, gasto_recurrente_id: ?int
+     *     es_recurrente: int, gasto_recurrente_id: ?int,
+     *     tarjeta_id: ?int, tarjeta_monto_centavos: ?int, tarjeta_monto_principal_centavos: ?int
      * } $data
      */
     public function create(array $data): int
@@ -34,12 +35,14 @@ final class GastoRepository
                 (user_id, periodo_inicio, periodo_fin, monto_centavos, monto_principal_centavos, moneda,
                  monto_total_compartido_centavos, monto_total_compartido_principal_centavos, parte_metodo, subcategoria_id, subcategoria_nombre,
                  fecha, nota, foto_path, medio_pago, estado, fuente_exceso, confirmado,
-                 es_recurrente, gasto_recurrente_id, created_at, updated_at)
+                 es_recurrente, gasto_recurrente_id, tarjeta_id, tarjeta_monto_centavos,
+                 tarjeta_monto_principal_centavos, created_at, updated_at)
              VALUES
                 (:user_id, :periodo_inicio, :periodo_fin, :monto_centavos, :monto_principal_centavos, :moneda,
                  :monto_total, :monto_total_principal, :parte_metodo, :subcategoria_id, :subcategoria_nombre,
                  :fecha, :nota, :foto_path, :medio_pago, :estado, :fuente_exceso, :confirmado,
-                 :es_recurrente, :gasto_recurrente_id, NOW(), NOW())'
+                 :es_recurrente, :gasto_recurrente_id, :tarjeta_id, :tarjeta_monto_centavos,
+                 :tarjeta_monto_principal_centavos, NOW(), NOW())'
         );
 
         $stmt->execute([
@@ -63,6 +66,9 @@ final class GastoRepository
             ':confirmado' => $data['confirmado'],
             ':es_recurrente' => $data['es_recurrente'],
             ':gasto_recurrente_id' => $data['gasto_recurrente_id'],
+            ':tarjeta_id' => $data['tarjeta_id'] ?? null,
+            ':tarjeta_monto_centavos' => $data['tarjeta_monto_centavos'] ?? null,
+            ':tarjeta_monto_principal_centavos' => $data['tarjeta_monto_principal_centavos'] ?? null,
         ]);
 
         return (int) $this->db->lastInsertId();
@@ -101,6 +107,9 @@ final class GastoRepository
                 medio_pago = :medio_pago,
                 estado = :estado,
                 fuente_exceso = :fuente_exceso,
+                tarjeta_id = :tarjeta_id,
+                tarjeta_monto_centavos = :tarjeta_monto_centavos,
+                tarjeta_monto_principal_centavos = :tarjeta_monto_principal_centavos,
                 updated_at = NOW()
              WHERE id = :id AND user_id = :user_id'
         );
@@ -120,6 +129,9 @@ final class GastoRepository
             ':medio_pago' => $data['medio_pago'],
             ':estado' => $data['estado'],
             ':fuente_exceso' => $data['fuente_exceso'],
+            ':tarjeta_id' => $data['tarjeta_id'] ?? null,
+            ':tarjeta_monto_centavos' => $data['tarjeta_monto_centavos'] ?? null,
+            ':tarjeta_monto_principal_centavos' => $data['tarjeta_monto_principal_centavos'] ?? null,
             ':id' => $id,
             ':user_id' => $userId,
         ]);
@@ -331,7 +343,10 @@ final class GastoRepository
         }
 
         $limit = max(1, min(500, $limit));
-        $sql = 'SELECT g.* FROM gastos g WHERE ' . implode(' AND ', $where)
+        $sql = 'SELECT g.*, t.nombre AS tarjeta_nombre, t.banco AS tarjeta_banco, t.ultimos4 AS tarjeta_ultimos4
+                FROM gastos g
+                LEFT JOIN deudas t ON t.id = g.tarjeta_id
+                WHERE ' . implode(' AND ', $where)
             . " ORDER BY g.fecha DESC, g.id DESC LIMIT {$limit}";
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);

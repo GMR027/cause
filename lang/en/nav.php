@@ -15,6 +15,7 @@ return [
     'movimientos' => 'Transactions',
     'reportes' => 'Reports',
     'ahorro' => 'Savings',
+    'tarjetas' => 'Cards',
     'deudas' => 'Debts',
     'deseos' => 'Wish list',
     'inversion' => 'Investing',

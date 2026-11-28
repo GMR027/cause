@@ -25,6 +25,7 @@ return [
             'label' => 'nav.groups.finanzas',
             'items' => [
                 ['label' => 'nav.ahorro', 'icon' => 'bi-piggy-bank', 'route' => '/ahorro'],
+                ['label' => 'nav.tarjetas', 'icon' => 'bi-credit-card-2-front', 'route' => '/tarjetas'],
                 ['label' => 'nav.deudas', 'icon' => 'bi-credit-card', 'route' => '/deudas'],
                 ['label' => 'nav.deseos', 'icon' => 'bi-stars', 'route' => '/deseos'],
                 ['label' => 'nav.inversion', 'icon' => 'bi-graph-up-arrow', 'route' => '/inversion'],

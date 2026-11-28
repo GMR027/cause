@@ -34,7 +34,7 @@ return [
     'no_cause' => 'No cause',
     'no_category_title' => 'Your method does not include giving',
     'no_category_body' => 'You can activate a giving category or record only extra donations.',
-    'activate_hint' => 'Giving is taken from the largest controlled category. The change applies to future income.',
+    'activate_hint' => 'Giving is taken from the largest spending category (controlled or improvement). The change applies to future income.',
     'activate_label' => 'Giving %',
     'activate_future' => 'A new version of your method will be created from now on.',
     'edit' => 'Edit donation',

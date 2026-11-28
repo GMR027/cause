@@ -21,6 +21,7 @@ use Cauce\Services\AuthService;
 use Cauce\Services\CurrencyService;
 use Cauce\Services\DebtService;
 use Cauce\Services\IngresoService;
+use Cauce\Services\MethodService;
 use Cauce\Services\MoneyFxService;
 use Cauce\Services\OnboardingService;
 use Cauce\Services\PeriodoService;
@@ -150,6 +151,55 @@ final class IncomeController
         $user = $this->user();
         $id = (int) ($_GET['id'] ?? 0);
         $this->renderAcreditar($user, $id);
+    }
+
+    public function customizeSplit(): void
+    {
+        $user = $this->user();
+        $ingresoId = (int) input('ingreso_id', '0');
+        $rows = $_POST['categorias'] ?? [];
+
+        try {
+            $result = (new MethodService())->customizeActive(
+                $user,
+                (string) input('nombre', ''),
+                is_array($rows) ? $rows : []
+            );
+        } catch (Throwable $exception) {
+            Logger::warning('No se pudo personalizar el reparto', [
+                'user_id' => $user['id'],
+                'ingreso_id' => $ingresoId,
+                'error' => $exception->getMessage(),
+            ]);
+            Flash::error('settings.metodo.errors.generic');
+            redirect('/ingresos/acreditar?id=' . $ingresoId);
+        }
+
+        if ($result['errors'] !== []) {
+            Flash::error((string) $result['errors'][0]);
+            redirect('/ingresos/acreditar?id=' . $ingresoId);
+        }
+
+        $applied = false;
+
+        if (!empty($_POST['aplicar_actual'])) {
+            try {
+                $applied = $this->service->recalcularPendiente($user, $ingresoId);
+
+                if ($applied && $result['id'] !== null) {
+                    (new IngresoRepository())->updateMetodo($ingresoId, (int) $user['id'], (int) $result['id']);
+                }
+            } catch (Throwable $exception) {
+                Logger::warning('No se pudo recalcular el reparto del ingreso', [
+                    'user_id' => $user['id'],
+                    'ingreso_id' => $ingresoId,
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
+
+        Flash::success($applied ? 'income.flash.split_customized_current' : 'income.flash.split_customized');
+        redirect('/ingresos/acreditar?id=' . $ingresoId);
     }
 
     public function finalizar(): void
@@ -418,6 +468,14 @@ final class IncomeController
             $types[(string) $category['nombre']] = (string) $category['tipo'];
         }
 
+        // Si el método activo cambió, el reparto actual puede usar sus
+        // categorías. Se agregan para que los iconos y etiquetas sean correctos.
+        $activeMethodData = (new MethodService())->activeData($user);
+
+        foreach ((array) ($activeMethodData['method']['categorias'] ?? []) as $category) {
+            $types[(string) $category['nombre']] = (string) $category['tipo'];
+        }
+
         // Gastos recurrentes que se cobrarán en este período, y los que ya se
         // registraron como pendientes porque aún no había ingreso.
         $recurring = (new RecurringExpenseRepository())->dueInPeriod($userId, (string) $ingreso['periodo_fin']);
@@ -441,12 +499,19 @@ final class IncomeController
             static fn (array $row): bool => (int) $row['saldo_actual_centavos'] > 0
         ));
 
+        $methodService = new MethodService();
+        $editor = $methodService->editorRows($user);
+
         echo View::render('income/acreditar', [
             'title' => __('income.acreditar.title'),
             'ingreso' => $ingreso,
             'asignaciones' => $asignaciones,
             'categoryTypes' => $types,
             'method' => $method,
+            'editor' => $editor,
+            'allPending' => (string) ($ingreso['tipo'] ?? '') !== 'extra'
+                && $asignaciones !== []
+                && count($pending) === count($asignaciones),
             'recurring' => $recurring,
             'pendingRecurring' => $pendingRecurring,
             'debts' => $debts,

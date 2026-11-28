@@ -209,6 +209,11 @@ $stateClasses = [
                         <?php if (!empty($row['medio_pago'])): ?>
                             · <?= e(__('expenses.mediums.' . (string) $row['medio_pago'])) ?>
                         <?php endif; ?>
+                        <?php if (!empty($row['tarjeta_nombre'])): ?>
+                            · <i class="bi bi-credit-card-2-front" aria-hidden="true"></i>
+                            <?= e((string) $row['tarjeta_nombre']) ?>
+                            <?php if (!empty($row['tarjeta_ultimos4'])): ?>•••• <?= e((string) $row['tarjeta_ultimos4']) ?><?php endif; ?>
+                        <?php endif; ?>
                     </span>
                     <?php if ($rowTags !== []): ?>
                         <span class="d-flex flex-wrap gap-1 mt-1">

@@ -476,6 +476,36 @@ final class IngresoService
     }
 
     /**
+     * Recalcula el reparto de un ingreso con el método vigente solo si todas
+     * sus asignaciones siguen pendientes. Si ya hay decisiones tomadas, no se
+     * toca el ingreso actual.
+     *
+     * @param array<string, mixed> $user
+     */
+    public function recalcularPendiente(array $user, int $ingresoId): bool
+    {
+        $ingreso = $this->ingresoEditable($user, $ingresoId);
+
+        // Los ingresos extra usan su propia regla de reparto. Cambiar el
+        // método no debe alterarlos por sorpresa.
+        if ((string) ($ingreso['tipo'] ?? '') === 'extra') {
+            return false;
+        }
+
+        $asignaciones = (new AsignacionRepository())->forIngreso($ingresoId);
+
+        foreach ($asignaciones as $asignacion) {
+            if (($asignacion['estado'] ?? '') !== 'pendiente_asignacion') {
+                return false;
+            }
+        }
+
+        $this->actualizarMonto($user, $ingresoId, (int) $ingreso['monto_centavos'], true);
+
+        return true;
+    }
+
+    /**
      * Corrige el monto de un ingreso del período actual y recalcula su
      * reparto con el método vigente (o la regla de extras).
      *

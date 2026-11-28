@@ -38,7 +38,7 @@ return [
             4 => 'Consolidated',
         ],
         'breakdown' => 'How it was calculated',
-        'breakdown_hint' => 'Average of your last 3 closed periods. Controlled categories count when you stay within what was assigned; savings, investing and giving count by what you contributed.',
+        'breakdown_hint' => 'Average of your last 3 closed periods. Spending categories (controlled or improvement) count when you stay within what was assigned; savings, investing and giving count by what you contributed.',
         'period' => 'Period :range',
         'category' => 'Category',
         'assigned' => 'Assigned',

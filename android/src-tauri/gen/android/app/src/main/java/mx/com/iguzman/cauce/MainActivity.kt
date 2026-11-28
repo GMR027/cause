@@ -29,6 +29,8 @@ import androidx.webkit.WebViewFeature
  *    el origen android:apk-key-hash de su certificado de firma.
  */
 class MainActivity : TauriActivity() {
+  private var actualizador: ActualizadorAndroid? = null
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
@@ -58,6 +60,11 @@ class MainActivity : TauriActivity() {
       )
     }
 
+    // Actualización dentro de la app. El puente solo atiende a la pantalla
+    // local (tauri.localhost); las páginas del servidor no pueden usarlo.
+    actualizador = ActualizadorAndroid(this, webView)
+    webView.addJavascriptInterface(actualizador!!, "CauceActualizador")
+
     webView.setDownloadListener { url, agente, disposicion, tipo, _ ->
       try {
         if (!url.startsWith("http")) {
@@ -80,5 +87,16 @@ class MainActivity : TauriActivity() {
         Toast.makeText(this, "No se pudo descargar: ${e.message}", Toast.LENGTH_LONG).show()
       }
     }
+  }
+
+  override fun onResume() {
+    super.onResume()
+    // Si la persona volvió de permitir instalar apps desde Cauce, continúa.
+    actualizador?.alVolver()
+  }
+
+  override fun onDestroy() {
+    actualizador?.cerrar()
+    super.onDestroy()
   }
 }

@@ -68,10 +68,19 @@ $outdated = $fromApp !== null && AndroidAppService::isOutdated($fromApp['version
                     <p class="small mb-3" style="white-space: pre-line"><?= e((string) $latest['notas']) ?></p>
                 <?php endif; ?>
 
-                <a class="btn btn-primary" href="/app/android/descargar" download>
-                    <i class="bi bi-download me-1" aria-hidden="true"></i><?= e(__('settings.android.download')) ?>
-                </a>
-                <p class="small text-secondary mt-3 mb-0"><?= e(__('settings.android.install_hint')) ?></p>
+                <?php if ($fromApp !== null): ?>
+                    <a class="btn btn-primary" href="http://tauri.localhost/index.html?actualizar=1">
+                        <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i><?= e(__('settings.android.update_in_app')) ?>
+                    </a>
+                    <a class="btn btn-outline-secondary ms-1" href="/app/android/descargar" download>
+                        <i class="bi bi-download me-1" aria-hidden="true"></i><?= e(__('settings.android.download')) ?>
+                    </a>
+                <?php else: ?>
+                    <a class="btn btn-primary" href="/app/android/descargar" download>
+                        <i class="bi bi-download me-1" aria-hidden="true"></i><?= e(__('settings.android.download')) ?>
+                    </a>
+                <?php endif; ?>
+                <p class="small text-secondary mt-3 mb-0"><?= e(__($fromApp !== null ? 'settings.android.install_hint_app' : 'settings.android.install_hint')) ?></p>
             </div>
         </div>
 

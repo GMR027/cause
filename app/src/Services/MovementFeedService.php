@@ -306,7 +306,8 @@ final class MovementFeedService
                 ? __('debts.origin.from_bag', [':bag' => $this->joinText($row['cuenta_nombre'] ?? null, $row['meta_nombre'] ?? null)])
                 : __('debts.origin.types.' . $origin);
             $title = $origin === 'ahorro' ? __('expenses.feed.debt_loan') : __('expenses.feed.debt_new');
-            $rows[] = $this->row('deuda', $row, $title, $this->joinText((string) $row['nombre'], $source), 'neutral', '/deudas');
+            $url = $origin === 'tarjeta' ? '/tarjetas/ver?id=' . (int) $row['id'] : '/deudas';
+            $rows[] = $this->row('deuda', $row, $title, $this->joinText((string) $row['nombre'], $source), 'neutral', $url);
         }
 
         [$where, $params] = $this->base($userId, $inicio, $fin, 'p.fecha');

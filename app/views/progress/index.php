@@ -132,7 +132,7 @@ $badgeIcons = [
                                         </thead>
                                         <tbody>
                                             <?php foreach ((array) ($period['categories'] ?? []) as $category): ?>
-                                                <?php $isControlled = (string) ($category['tipo'] ?? '') === 'controlada'; ?>
+                                                <?php $isSpending = in_array((string) ($category['tipo'] ?? ''), ['controlada', 'mejora'], true); ?>
                                                 <tr>
                                                     <td><?= e((string) ($category['nombre'] ?? '')) ?></td>
                                                     <td class="text-end"><?= money_html((int) ($category['asignado_centavos'] ?? 0), $currency) ?></td>
@@ -141,7 +141,7 @@ $badgeIcons = [
                                                         <span class="badge <?= (float) ($category['cumplimiento'] ?? 0) >= 100 ? 'text-bg-success' : 'text-bg-warning' ?>">
                                                             <?= e($pct((float) ($category['cumplimiento'] ?? 0))) ?>%
                                                         </span>
-                                                        <?php if (!$isControlled): ?>
+                                                        <?php if (!$isSpending): ?>
                                                             <span class="small text-secondary d-block">
                                                                 <?= e(__('gamification.levels.contributed')) ?>
                                                             </span>

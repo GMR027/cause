@@ -34,7 +34,7 @@ return [
     'no_cause' => 'Sin causa',
     'no_category_title' => 'Tu método no incluye donación',
     'no_category_body' => 'Puedes activar una categoría de donación o registrar solo donaciones extra.',
-    'activate_hint' => 'La donación se toma de la mayor categoría controlada. El cambio aplica a ingresos futuros.',
+    'activate_hint' => 'La donación se toma de la mayor categoría de gasto (controlada o mejora). El cambio aplica a ingresos futuros.',
     'activate_label' => '% de donación',
     'activate_future' => 'Se creará una nueva versión de tu método desde ahora.',
     'edit' => 'Editar donación',

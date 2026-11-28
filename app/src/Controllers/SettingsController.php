@@ -504,7 +504,7 @@ final class SettingsController
             foreach ($base['categorias'] as $categoria) {
                 $value = (float) ($base['porcentajes'][(string) $categoria['nombre']] ?? 0);
 
-                if ($value <= 0 && (string) $categoria['tipo'] !== 'controlada') {
+                if ($value <= 0 && !in_array((string) $categoria['tipo'], ['controlada', 'mejora'], true)) {
                     continue;
                 }
 

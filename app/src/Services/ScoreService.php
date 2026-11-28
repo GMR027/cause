@@ -138,7 +138,7 @@ final class ScoreService
 
         // Sin gastos registrados aún: se estima con lo asignado a gastos en el método.
         if ($average <= 0) {
-            $assignedExpenses = $support->assignedForPeriod($user, ['controlada', 'no_controlado'], $period['inicio'], $period['fin']);
+            $assignedExpenses = $support->assignedForPeriod($user, ['controlada', 'mejora', 'no_controlado'], $period['inicio'], $period['fin']);
             $average = (int) round($assignedExpenses * 30.44 / $periodDays);
         }
 

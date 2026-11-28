@@ -61,15 +61,15 @@ final class SubcategoryService
      *
      * Las semillas usan "Necesidades" y "Deseos"; en métodos como Seis sobres,
      * Cinco frascos o 70/20/10 esos nombres no existen y el filtro del gasto
-     * dejaba de funcionar. Se remapean a la categoría controlada que
-     * corresponde, respetando coincidencias por nombre.
+     * dejaba de funcionar. Se remapean a la categoría de gasto (controlada o
+     * mejora) que corresponde, respetando coincidencias por nombre.
      *
      * @param list<array<string, mixed>> $categories
      */
     public function reconcileParts(int $userId, array $categories): void
     {
         $names = [];
-        $controladas = [];
+        $gastos = [];
 
         foreach ($categories as $category) {
             $name = trim((string) ($category['nombre'] ?? ''));
@@ -80,24 +80,25 @@ final class SubcategoryService
 
             $names[] = $name;
 
-            if (($category['tipo'] ?? '') === 'controlada' && ($category['porcentaje'] ?? null) !== null) {
-                $controladas[$name] = (float) $category['porcentaje'];
+            if (in_array((string) ($category['tipo'] ?? ''), ['controlada', 'mejora'], true)
+                && ($category['porcentaje'] ?? null) !== null) {
+                $gastos[$name] = (float) $category['porcentaje'];
             }
         }
 
-        if ($controladas === []) {
+        if ($gastos === []) {
             return;
         }
 
-        arsort($controladas);
-        $primary = (string) array_key_first($controladas);
-        $secondary = count($controladas) > 1 ? (string) array_key_last($controladas) : $primary;
+        arsort($gastos);
+        $primary = (string) array_key_first($gastos);
+        $secondary = count($gastos) > 1 ? (string) array_key_last($gastos) : $primary;
 
         foreach ($this->repo->allForUser($userId) as $subcategory) {
             $current = (string) ($subcategory['parte_metodo_actual'] ?? $subcategory['parte_metodo_default'] ?? '');
             $name = (string) $subcategory['nombre'];
 
-            if (in_array($name, array_keys($controladas), true)) {
+            if (in_array($name, array_keys($gastos), true)) {
                 $target = $name;
             } elseif (in_array($current, $names, true)) {
                 continue;

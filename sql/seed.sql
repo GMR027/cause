@@ -90,7 +90,9 @@ INSERT INTO `metodo_categorias` (`metodo_id`, `nombre`, `porcentaje`, `tipo`, `o
 VALUES
     (@metodo_50_30_20, 'Necesidades', 50, 'controlada', 1),
     (@metodo_50_30_20, 'Deseos', 30, 'controlada', 2),
-    (@metodo_50_30_20, 'Ahorro', 20, 'ahorro', 3)
+    (@metodo_50_30_20, 'Ahorro', 20, 'ahorro', 3),
+    (@metodo_50_30_20, 'Educación', NULL, 'mejora', 5),
+    (@metodo_50_30_20, 'Salud', NULL, 'mejora', 6)
     AS `nuevo`
 ON DUPLICATE KEY UPDATE
     `porcentaje` = `nuevo`.`porcentaje`,
@@ -105,7 +107,8 @@ VALUES
     (@metodo_seis_sobres, 'Educación', 10, 'ahorro', 3),
     (@metodo_seis_sobres, 'Inversión', 10, 'inversion', 4),
     (@metodo_seis_sobres, 'Diversión', 10, 'controlada', 5),
-    (@metodo_seis_sobres, 'Donación', 5, 'donacion', 6)
+    (@metodo_seis_sobres, 'Donación', 5, 'donacion', 6),
+    (@metodo_seis_sobres, 'Desarrollo personal', NULL, 'mejora', 7)
     AS `nuevo`
 ON DUPLICATE KEY UPDATE
     `porcentaje` = `nuevo`.`porcentaje`,
@@ -119,7 +122,8 @@ VALUES
     (@metodo_cinco_frascos, 'Inversión', 20, 'inversion', 2),
     (@metodo_cinco_frascos, 'Ahorro', 10, 'ahorro', 3),
     (@metodo_cinco_frascos, 'Donación', 10, 'donacion', 4),
-    (@metodo_cinco_frascos, 'Compartir', 10, 'compartir', 5)
+    (@metodo_cinco_frascos, 'Compartir', 10, 'compartir', 5),
+    (@metodo_cinco_frascos, 'Educación', NULL, 'mejora', 6)
     AS `nuevo`
 ON DUPLICATE KEY UPDATE
     `porcentaje` = `nuevo`.`porcentaje`,
@@ -131,7 +135,9 @@ INSERT INTO `metodo_categorias` (`metodo_id`, `nombre`, `porcentaje`, `tipo`, `o
 VALUES
     (@metodo_70_20_10, 'Gastos', 70, 'controlada', 1),
     (@metodo_70_20_10, 'Ahorro', 20, 'ahorro', 2),
-    (@metodo_70_20_10, 'Deudas/Inversión', 10, 'inversion', 3)
+    (@metodo_70_20_10, 'Deudas/Inversión', 10, 'inversion', 3),
+    (@metodo_70_20_10, 'Educación', NULL, 'mejora', 5),
+    (@metodo_70_20_10, 'Salud', NULL, 'mejora', 6)
     AS `nuevo`
 ON DUPLICATE KEY UPDATE
     `porcentaje` = `nuevo`.`porcentaje`,
@@ -155,7 +161,8 @@ VALUES
     (@metodo_kakebo, 'Necesidades', NULL, 'controlada', 1),
     (@metodo_kakebo, 'Ocio', NULL, 'controlada', 2),
     (@metodo_kakebo, 'Cultura', NULL, 'controlada', 3),
-    (@metodo_kakebo, 'Extras', NULL, 'controlada', 4)
+    (@metodo_kakebo, 'Extras', NULL, 'controlada', 4),
+    (@metodo_kakebo, 'Educación', NULL, 'mejora', 5)
     AS `nuevo`
 ON DUPLICATE KEY UPDATE
     `porcentaje` = `nuevo`.`porcentaje`,

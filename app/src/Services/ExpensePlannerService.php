@@ -282,7 +282,7 @@ final class ExpensePlannerService
 
         if (!$hasErrors) {
             foreach ($sections as $section) {
-                if (!empty($section['excedido']) && $section['tipo'] === 'controlada') {
+                if (!empty($section['excedido']) && in_array((string) $section['tipo'], ['controlada', 'mejora'], true)) {
                     $warnings[] = [
                         'key' => 'planner.warnings.section_over',
                         'params' => [
@@ -453,7 +453,7 @@ final class ExpensePlannerService
             $assigned = (int) $section['asignado_centavos'];
             $committed = (int) $section['comprometido_centavos'];
 
-            if ($type === 'controlada') {
+            if (in_array($type, ['controlada', 'mejora'], true)) {
                 $spendAssigned += $assigned;
                 $spendCommitted += $committed;
             } elseif ($type === 'sin_seccion') {
@@ -867,6 +867,7 @@ final class ExpensePlannerService
     private function iconFor(string $type): string
     {
         return match ($type) {
+            'mejora' => 'bi-stars',
             'ahorro' => 'bi-piggy-bank',
             'inversion' => 'bi-graph-up-arrow',
             'donacion' => 'bi-heart',

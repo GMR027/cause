@@ -38,7 +38,7 @@ return [
             4 => 'Consolidado',
         ],
         'breakdown' => 'Cómo se calculó',
-        'breakdown_hint' => 'Promedio de tus últimos 3 períodos cerrados. Las categorías controladas suman si no te pasas de lo asignado; ahorro, inversión y donación suman según lo aportado.',
+        'breakdown_hint' => 'Promedio de tus últimos 3 períodos cerrados. Las categorías de gasto (controladas o de mejora) suman si no te pasas de lo asignado; ahorro, inversión y donación suman según lo aportado.',
         'period' => 'Período :range',
         'category' => 'Categoría',
         'assigned' => 'Asignado',

@@ -8,6 +8,7 @@ use Cauce\Helpers\Flash;
 use Cauce\Helpers\Logger;
 use Cauce\Helpers\View;
 use Cauce\Services\AuthService;
+use Cauce\Services\CreditCardService;
 use Cauce\Services\FrequentExpensesService;
 use Cauce\Services\NetWorthService;
 use Cauce\Services\ScoreService;
@@ -52,6 +53,7 @@ final class ReportController
             [
                 'title' => __('reports.subscriptions.title'),
                 'categories' => (new \Cauce\Services\GastoService())->categoriasGasto($user),
+                'tarjetas' => (new CreditCardService())->selectable($user),
                 'today' => (new \DateTimeImmutable('now', $timezone))->format('Y-m-d'),
             ]
         ), 'layouts/app');

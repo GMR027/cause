@@ -46,6 +46,22 @@ $typeSelect = static function (string $name, string $selected, string $id) use (
     <h2 class="h6 mb-1"><?= e(__('settings.metodo.categories')) ?></h2>
     <p class="small text-secondary mb-3"><?= e(__('settings.metodo.categories_hint')) ?></p>
 
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <?php foreach ([
+            ['key' => 'education', 'name' => __('income.acreditar.presets.education'), 'type' => 'mejora'],
+            ['key' => 'improvement', 'name' => __('income.acreditar.presets.improvement'), 'type' => 'mejora'],
+            ['key' => 'personal', 'name' => __('income.acreditar.presets.personal'), 'type' => 'mejora'],
+            ['key' => 'health', 'name' => __('income.acreditar.presets.health'), 'type' => 'mejora'],
+            ['key' => 'pets', 'name' => __('income.acreditar.presets.pets'), 'type' => 'controlada'],
+            ['key' => 'emergency', 'name' => __('income.acreditar.presets.emergency'), 'type' => 'ahorro'],
+        ] as $preset): ?>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-reparto-preset
+                    data-name="<?= e((string) $preset['name']) ?>" data-type="<?= e((string) $preset['type']) ?>">
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i><?= e((string) $preset['name']) ?>
+            </button>
+        <?php endforeach; ?>
+    </div>
+
     <div class="custom-method-rows" data-custom-rows>
         <?php foreach (array_values($rows) as $index => $row): ?>
             <div class="custom-method-row" data-custom-row>

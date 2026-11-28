@@ -4,6 +4,7 @@ $cancelled = $cancelled ?? [];
 $upcoming = $upcoming ?? [];
 $trials = $trials ?? [];
 $categories = $categories ?? [];
+$tarjetas = $tarjetas ?? [];
 $today = (string) ($today ?? date('Y-m-d'));
 $currency = (string) ($currency ?? ($currentUser['moneda_activa'] ?? 'MXN'));
 $annualTotal = (int) ($annual_total_centavos ?? 0);
@@ -149,6 +150,11 @@ $whenLabel = static function (?int $days): string {
                             </div>
                             <div class="small text-secondary">
                                 <?= e(__('reports.frequencies.' . $item['frequency'])) ?> · <?= e($item['category']) ?>
+                                <?php if (!empty($item['card_name'])): ?>
+                                    · <i class="bi bi-credit-card-2-front" aria-hidden="true"></i>
+                                    <?= e((string) $item['card_name']) ?>
+                                    <?php if (!empty($item['card_last4'])): ?>•••• <?= e((string) $item['card_last4']) ?><?php endif; ?>
+                                <?php endif; ?>
                                 <?php if ($item['next'] !== null): ?>
                                     · <?= e(__('reports.subscriptions.next_charge', [
                                         ':date' => format_date($item['next'] . ' 12:00:00'),
@@ -289,6 +295,25 @@ $whenLabel = static function (?int $days): string {
                                 <option value="<?= e((string) $category['nombre']) ?>"><?= e((string) $category['nombre']) ?></option>
                             <?php endforeach; ?>
                         </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small" for="sub_card"><?= e(__('expenses.recurring.card')) ?></label>
+                        <?php if ($tarjetas === []): ?>
+                            <p class="small text-secondary mb-1"><?= e(__('expenses.recurring.card_empty')) ?></p>
+                            <a href="/tarjetas" class="small"><?= e(__('expenses.form.card_create')) ?></a>
+                        <?php else: ?>
+                            <select class="form-select" id="sub_card" name="tarjeta_id">
+                                <option value="0"><?= e(__('expenses.form.card_none')) ?></option>
+                                <?php foreach ($tarjetas as $tarjeta): ?>
+                                    <option value="<?= (int) $tarjeta['id'] ?>">
+                                        <?= e((string) $tarjeta['nombre']) ?>
+                                        <?php if (!empty($tarjeta['banco'])): ?> · <?= e((string) $tarjeta['banco']) ?><?php endif; ?>
+                                        <?php if (!empty($tarjeta['ultimos4'])): ?> · •••• <?= e((string) $tarjeta['ultimos4']) ?><?php endif; ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <div class="form-text"><?= e(__('expenses.recurring.card_hint')) ?></div>
+                        <?php endif; ?>
                     </div>
                     <div class="col-6">
                         <label class="form-label small" for="sub_trial"><?= e(__('reports.subscriptions.form.trial')) ?></label>

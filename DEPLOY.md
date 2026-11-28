@@ -102,7 +102,6 @@ dentro del PVC `cause-storage`. No es idempotente; `init-db.sh` la aplica una
 sola vez.
 
 ### Compartir, acreditar en un paso y suscripciones (2026-11-15)
-
 Migraciones nuevas, todas no idempotentes (`init-db.sh` las aplica una sola vez,
 solo estructura, sin tocar datos existentes):
 
@@ -116,6 +115,41 @@ solo estructura, sin tocar datos existentes):
   un gasto.
 - `20261115_suscripciones_avisos.sql`: `notificaciones.descartada` (cerrar
   con X) y campos de seguimiento de suscripciones en `gastos_recurrentes`.
+
+### Tipo de categoría «Mejora» (2026-11-22)
+
+`20261122_tipo_mejora.sql` agrega el valor `mejora` al ENUM
+`metodo_categorias.tipo`. Es un tipo de gasto planificado (aprendizaje,
+formación o desarrollo personal) que se comporta como `controlada` para
+gastos, subcategorías, disponible y cumplimiento, pero se etiqueta aparte.
+La migración solo cambia el ENUM: no reclasifica ninguna categoría existente.
+Cada persona puede cambiar el tipo de una categoría en un método propio desde
+Ajustes → Ingreso → Método → Editar.
+
+### Tarjetas de crédito y reparto personalizable (2026-11-27)
+
+Dos migraciones nuevas, no idempotentes (`init-db.sh` las aplica una sola vez,
+solo estructura y catálogos; no borra ni reinicia datos):
+
+- `20261127_tarjetas_credito.sql`: agrega los datos opcionales de tarjeta a
+  `deudas` (`banco`, `marca`, `ultimos4`, `titular`, `limite_credito_centavos`,
+  `gat`, `dia_corte`, `dia_pago`, `notas`, `archivada_at`), el vínculo
+  `gastos.tarjeta_id` con sus montos aplicados y `gastos_recurrentes.tarjeta_id`.
+  El saldo de la tarjeta sigue siendo `deudas.saldo_actual_centavos`, así que
+  Patrimonio y Deudas lo incluyen sin cambios.
+- `20261127_reparto_categorias.sql`: agrega categorías opcionales con
+  porcentaje `NULL` a los métodos del catálogo (Educación, Salud, Desarrollo
+  personal). No cambian el reparto de nadie hasta que la persona les asigne un
+  porcentaje desde el editor.
+
+### Actualización dentro de la app Android (1.0.3)
+
+A partir de 1.0.3 la app descarga el APK, verifica SHA-256, paquete,
+`versionCode` y firma, y abre el instalador de Android desde su pantalla local.
+Android siempre muestra su confirmación de instalación; no se puede omitir sin
+device-owner/MDM o Play Store. La primera actualización desde 1.0.2 todavía usa
+el flujo viejo (navegador y notificación), porque ese APK no contiene el puente
+nativo. Las siguientes ya se hacen dentro de la app.
 
 ### Cotizaciones automáticas
 

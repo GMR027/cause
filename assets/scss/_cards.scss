@@ -1,0 +1,151 @@
+// Cauce · tarjetas de crédito: grid, tarjeta visual y desglose.
+
+.cards-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: 1fr;
+
+    @media (min-width: 768px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    @media (min-width: 1400px) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.credit-card-tile {
+    display: flex;
+    flex-direction: column;
+}
+
+.credit-card-brand {
+    display: flex;
+    flex-direction: column;
+    gap: .15rem;
+}
+
+.credit-card-bank {
+    color: var(--cauce-text-muted, #5b6b74);
+    font-size: .8rem;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.credit-card-name {
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.credit-card-number {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    margin-top: .85rem;
+    color: var(--cauce-text-muted, #5b6b74);
+    font-size: .9rem;
+    letter-spacing: .08em;
+}
+
+.credit-card-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: .35rem;
+    color: var(--cauce-text-muted, #5b6b74);
+    font-size: .8rem;
+    text-transform: uppercase;
+}
+
+.credit-card-visual {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 14rem;
+    padding: 1.4rem;
+    overflow: hidden;
+    border-radius: 1.2rem;
+    background:
+        radial-gradient(circle at 15% 15%, rgba(255, 255, 255, .22), transparent 34%),
+        linear-gradient(135deg, #0f5f53 0%, #157f6b 48%, #0c4b42 100%);
+    color: #fff;
+    box-shadow: 0 1.1rem 2rem rgba(12, 75, 66, .24);
+
+    &::after {
+        position: absolute;
+        right: -2.2rem;
+        bottom: -3.2rem;
+        width: 12rem;
+        height: 12rem;
+        border: 1px solid rgba(255, 255, 255, .18);
+        border-radius: 50%;
+        content: "";
+    }
+}
+
+.credit-card-visual-top,
+.credit-card-visual-bottom {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    align-items: baseline;
+}
+
+.credit-card-visual .credit-card-bank,
+.credit-card-visual .credit-card-brand,
+.credit-card-visual-bottom {
+    color: rgba(255, 255, 255, .86);
+}
+
+.credit-card-visual-number {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    margin: 2.2rem 0;
+    font-size: clamp(1.2rem, 2.4vw, 1.55rem);
+    font-weight: 600;
+    letter-spacing: .16em;
+}
+
+.credit-card-visual-number i {
+    font-size: 1.5rem;
+    opacity: .9;
+}
+
+.card-breakdown-list {
+    display: flex;
+    flex-direction: column;
+    gap: .9rem;
+}
+
+.card-breakdown-row {
+    padding-bottom: .9rem;
+    border-bottom: 1px solid var(--cauce-border);
+
+    &:last-child {
+        padding-bottom: 0;
+        border-bottom: 0;
+    }
+}
+
+.credit-card-tile .finance-progress,
+.credit-card-visual + .row .finance-progress {
+    height: .45rem;
+    border-radius: 999px;
+    background: rgba(var(--cauce-primary-rgb), .12);
+}
+
+[data-bs-theme="dark"] {
+    .credit-card-visual {
+        background:
+            radial-gradient(circle at 15% 15%, rgba(255, 255, 255, .12), transparent 34%),
+            linear-gradient(135deg, #0b3f38 0%, #116455 48%, #082f2a 100%);
+        box-shadow: 0 1.1rem 2rem rgba(0, 0, 0, .4);
+    }
+}

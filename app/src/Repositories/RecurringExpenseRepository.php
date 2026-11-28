@@ -22,10 +22,13 @@ final class RecurringExpenseRepository
      */
     public function allForUser(int $userId, bool $onlyActive = true): array
     {
-        $sql = 'SELECT r.*, s.nombre AS subcategoria, d.nombre AS deuda_nombre
+        $sql = 'SELECT r.*, s.nombre AS subcategoria, d.nombre AS deuda_nombre,
+                       t.nombre AS tarjeta_nombre, t.banco AS tarjeta_banco,
+                       t.ultimos4 AS tarjeta_ultimos4, t.moneda AS tarjeta_moneda
                 FROM gastos_recurrentes r
                 LEFT JOIN subcategorias s ON s.id = r.subcategoria_id
                 LEFT JOIN deudas d ON d.id = r.deuda_id
+                LEFT JOIN deudas t ON t.id = r.tarjeta_id
                 WHERE r.user_id = ?';
         $params = [$userId];
 
@@ -121,14 +124,15 @@ final class RecurringExpenseRepository
         ?int $subcategoriaId,
         string $recurrencia,
         string $proximaEjecucionUtc,
-        ?int $deudaId = null
+        ?int $deudaId = null,
+        ?int $tarjetaId = null
     ): int {
         $stmt = $this->db->prepare(
             'INSERT INTO gastos_recurrentes
                 (user_id, nombre, monto_centavos, monto_principal_centavos, moneda, monto_variable,
-                 parte_metodo, subcategoria_id, deuda_id, recurrencia, proxima_ejecucion,
+                 parte_metodo, subcategoria_id, deuda_id, tarjeta_id, recurrencia, proxima_ejecucion,
                  activo, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NOW(), NOW())'
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NOW(), NOW())'
         );
 
         $stmt->execute([
@@ -141,6 +145,7 @@ final class RecurringExpenseRepository
             $parte,
             $subcategoriaId,
             $deudaId,
+            $tarjetaId,
             $recurrencia,
             $proximaEjecucionUtc,
         ]);
@@ -157,14 +162,15 @@ final class RecurringExpenseRepository
         string $parte,
         ?int $subcategoriaId,
         string $recurrencia,
-        string $proximaEjecucionUtc
+        string $proximaEjecucionUtc,
+        ?int $tarjetaId = null
     ): void {
         $existing = $this->findForUser($id, $userId);
         $currency = (string) ($existing['moneda'] ?? 'MXN');
         $stmt = $this->db->prepare(
             'UPDATE gastos_recurrentes SET
                 nombre = ?, monto_centavos = ?, monto_principal_centavos = ?, monto_variable = ?,
-                parte_metodo = ?, subcategoria_id = ?, recurrencia = ?, proxima_ejecucion = ?,
+                parte_metodo = ?, subcategoria_id = ?, tarjeta_id = ?, recurrencia = ?, proxima_ejecucion = ?,
                 updated_at = NOW()
              WHERE id = ? AND user_id = ?'
         );
@@ -176,6 +182,7 @@ final class RecurringExpenseRepository
             $variable ? 1 : 0,
             $parte,
             $subcategoriaId,
+            $tarjetaId,
             $recurrencia,
             $proximaEjecucionUtc,
             $id,

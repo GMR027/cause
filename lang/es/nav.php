@@ -15,6 +15,7 @@ return [
     'movimientos' => 'Movimientos',
     'reportes' => 'Reportes',
     'ahorro' => 'Ahorro',
+    'tarjetas' => 'Tarjetas',
     'deudas' => 'Deudas',
     'deseos' => 'Lista de deseos',
     'inversion' => 'Inversión',

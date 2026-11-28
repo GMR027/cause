@@ -37,7 +37,7 @@ final class ProjectionService
         $categories = [];
 
         foreach ((new GastoService())->disponiblePorParte($user) as $name => $category) {
-            if ((string) $category['tipo'] !== 'controlada' || (int) $category['asignado'] <= 0) {
+            if (!in_array((string) $category['tipo'], ['controlada', 'mejora'], true) || (int) $category['asignado'] <= 0) {
                 continue;
             }
 
@@ -57,7 +57,7 @@ final class ProjectionService
 
             $categories[] = [
                 'nombre' => (string) $name,
-                'tipo' => 'controlada',
+                'tipo' => (string) $category['tipo'],
                 'asignado_centavos' => $assigned,
                 'gastado_centavos' => $categorySpent,
                 'disponible_centavos' => (int) $category['disponible'],

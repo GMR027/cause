@@ -29,7 +29,7 @@ final class DebtRepository
                 FROM deudas d
                 LEFT JOIN cuentas_ahorro c ON c.id = d.origen_cuenta_id
                 LEFT JOIN metas_ahorro m ON m.id = d.origen_meta_id
-                WHERE d.user_id = ?';
+                WHERE d.user_id = ? AND d.archivada_at IS NULL';
 
         if ($onlyActive) {
             $sql .= ' AND d.activa = 1';

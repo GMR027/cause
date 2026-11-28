@@ -7,6 +7,7 @@ namespace Cauce\Controllers;
 use Cauce\Helpers\Flash;
 use Cauce\Helpers\Logger;
 use Cauce\Helpers\View;
+use Cauce\Repositories\CreditCardRepository;
 use Cauce\Repositories\DebtRepository;
 use Cauce\Repositories\GastoRepository;
 use Cauce\Repositories\IngresoRepository;
@@ -16,6 +17,7 @@ use Cauce\Repositories\SubcategoriaRepository;
 use Cauce\Repositories\TagRepository;
 use Cauce\Services\MoneyFxService;
 use Cauce\Services\AuthService;
+use Cauce\Services\CreditCardService;
 use Cauce\Services\GastoService;
 use Cauce\Services\PhotoService;
 use Throwable;
@@ -80,7 +82,8 @@ final class ExpenseController
             ]);
         }
 
-        redirect('/movimientos');
+        $cardId = (int) ($datos['tarjeta_id'] ?? 0);
+        redirect($cardId > 0 ? '/tarjetas/ver?id=' . $cardId : '/movimientos');
     }
 
     public function show(): void
@@ -97,12 +100,16 @@ final class ExpenseController
         $recurring = $gasto['gasto_recurrente_id'] !== null
             ? (new RecurringExpenseRepository())->findForUser((int) $gasto['gasto_recurrente_id'], (int) $user['id'])
             : null;
+        $card = !empty($gasto['tarjeta_id'])
+            ? (new CreditCardRepository())->findForUser((int) $gasto['tarjeta_id'], (int) $user['id'])
+            : null;
 
         echo View::render('expenses/show', [
             'title' => __('expenses.show.title'),
             'gasto' => $gasto,
             'tags' => $tags,
             'recurring' => $recurring,
+            'tarjeta' => $card,
             'editable' => $this->service->puedeEditar($gasto, $user),
         ], 'layouts/app');
     }
@@ -348,6 +355,7 @@ final class ExpenseController
             'templates' => $templates,
             'defaultMedium' => $service->sugerirMedioPago((int) $user['id']),
             'debts' => (new DebtRepository())->allForUser((int) $user['id'], true),
+            'tarjetas' => (new CreditCardService())->selectable($user),
             'selectedTags' => $gasto !== null ? $tagRepo->forGasto((int) $gasto['id']) : [],
             'errors' => [],
             'step' => 1,
@@ -387,6 +395,7 @@ final class ExpenseController
             'fecha' => (string) input('fecha', gmdate('Y-m-d')),
             'nota' => (string) input('nota', ''),
             'medio_pago' => (string) input('medio_pago', ''),
+            'tarjeta_id' => (int) input('tarjeta_id', '0'),
             'fuente_exceso' => (string) input('fuente_exceso', 'no_aplica'),
             'deuda_id' => (int) input('deuda_id', '0'),
             'nueva_deuda_nombre' => (string) input('nueva_deuda_nombre', ''),
@@ -415,6 +424,9 @@ final class ExpenseController
             'El total compartido no puede ser menor que tu parte.' => 'expenses.errors.shared',
             'Escribe el nombre de la nueva deuda.' => 'expenses.errors.debt_name',
             'La deuda seleccionada no existe.' => 'expenses.errors.debt_missing',
+            'La tarjeta seleccionada no existe.' => 'expenses.errors.card_missing',
+            'La tarjeta seleccionada está archivada.',
+            'La tarjeta seleccionada ya no está disponible.' => 'expenses.errors.card_unavailable',
             'La fecha no es válida.' => 'expenses.errors.date',
             'El gasto no existe.' => 'expenses.errors.not_found',
             'La foto supera el tamaño máximo de 10 MB.' => 'expenses.errors.photo_size',

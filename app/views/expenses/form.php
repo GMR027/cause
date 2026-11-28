@@ -11,6 +11,8 @@ $subcategoryUsage = $subcategoryUsage ?? [];
 $tags = $tags ?? [];
 $templates = $templates ?? [];
 $debts = $debts ?? [];
+$cards = $tarjetas ?? [];
+$preselectedCard = (int) ($_GET['tarjeta_id'] ?? 0);
 $selectedTags = $selectedTags ?? [];
 $errors = $errors ?? [];
 $defaultMedium = $defaultMedium ?? null;
@@ -32,6 +34,12 @@ $selectedTagText = implode(', ', array_map(
 ));
 $selectedSubcategory = $gasto['subcategoria_id'] ?? '';
 $selectedMedium = (string) ($gasto['medio_pago'] ?? $defaultMedium ?? '');
+$selectedCard = (int) ($gasto['tarjeta_id'] ?? $preselectedCard);
+
+if ($preselectedCard > 0 && $gasto === null) {
+    $selectedMedium = 'credito';
+}
+
 $source = (string) ($gasto['fuente_exceso'] ?? 'no_aplica');
 $availableJson = json_encode($available, JSON_UNESCAPED_UNICODE);
 ?>
@@ -182,7 +190,7 @@ $availableJson = json_encode($available, JSON_UNESCAPED_UNICODE);
             <?php endif; ?>
         </div>
 
-        <details class="expense-more mb-3" <?= $isEdit ? 'open' : '' ?>>
+        <details class="expense-more mb-3" <?= $isEdit || $preselectedCard > 0 ? 'open' : '' ?>>
             <summary><?= e(__('expenses.form.more')) ?></summary>
 
             <div class="expense-more-body">
@@ -230,7 +238,7 @@ $availableJson = json_encode($available, JSON_UNESCAPED_UNICODE);
                 <div class="row g-3 mb-3">
                     <div class="col-12 col-md-6">
                         <label class="form-label small" for="medio_pago"><?= e(__('expenses.form.medium')) ?></label>
-                        <select class="form-select" id="medio_pago" name="medio_pago">
+                        <select class="form-select" id="medio_pago" name="medio_pago" data-expense-medium>
                             <option value=""><?= e(__('expenses.form.medium_none')) ?></option>
                             <?php foreach (['efectivo', 'debito', 'credito', 'transferencia', 'otro'] as $medium): ?>
                                 <option value="<?= e($medium) ?>" <?= $selectedMedium === $medium ? 'selected' : '' ?>>
@@ -256,6 +264,27 @@ $availableJson = json_encode($available, JSON_UNESCAPED_UNICODE);
                             </div>
                         <?php endif; ?>
                     </div>
+                </div>
+
+                <div class="mb-3" data-expense-card-wrap <?= $selectedMedium === 'credito' ? '' : 'hidden' ?>>
+                    <label class="form-label small" for="tarjeta_id"><?= e(__('expenses.form.card')) ?></label>
+                    <?php if ($cards === []): ?>
+                        <p class="small text-secondary mb-1"><?= e(__('expenses.form.card_empty')) ?></p>
+                        <a href="/tarjetas" class="small"><?= e(__('expenses.form.card_create')) ?></a>
+                    <?php else: ?>
+                        <select class="form-select" id="tarjeta_id" name="tarjeta_id" data-expense-card>
+                            <option value="0"><?= e(__('expenses.form.card_none')) ?></option>
+                            <?php foreach ($cards as $card): ?>
+                                <option value="<?= (int) $card['id'] ?>" data-currency="<?= e((string) $card['moneda']) ?>"
+                                        <?= $selectedCard === (int) $card['id'] ? 'selected' : '' ?>>
+                                    <?= e((string) $card['nombre']) ?>
+                                    <?php if (!empty($card['banco'])): ?> · <?= e((string) $card['banco']) ?><?php endif; ?>
+                                    <?php if (!empty($card['ultimos4'])): ?> · •••• <?= e((string) $card['ultimos4']) ?><?php endif; ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <div class="form-text"><?= e(__('expenses.form.card_hint')) ?></div>
+                    <?php endif; ?>
                 </div>
 
                 <div class="mb-2">

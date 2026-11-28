@@ -61,6 +61,14 @@ final class IngresoRepository
         return (int) $stmt->fetchColumn();
     }
 
+    public function updateMetodo(int $id, int $userId, int $metodoId): void
+    {
+        $stmt = $this->db->prepare(
+            'UPDATE ingresos SET metodo_id = ?, updated_at = NOW() WHERE id = ? AND user_id = ?'
+        );
+        $stmt->execute([$metodoId, $id, $userId]);
+    }
+
     public function updateMonto(int $id, int $userId, int $amount, int $principalAmount, string $currency): void
     {
         $stmt = $this->db->prepare(

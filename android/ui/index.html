@@ -23,6 +23,7 @@
     .detalle { font-size: .8125rem; color: var(--suave); overflow-wrap: anywhere; }
     .acciones { display: flex; flex-direction: column; gap: .5rem; margin-top: 1rem; }
     button { min-height: 3rem; padding: 0 1.25rem; font-size: 1rem; font-weight: 600; border-radius: .5rem; border: 1px solid transparent; cursor: pointer; font-family: inherit; }
+    button:disabled { cursor: default; opacity: .7; }
     .primario { color: #fff; background: var(--primario); }
     .secundario { color: var(--primario-osc); background: transparent; border-color: var(--borde); }
     button:focus-visible, input:focus-visible { outline: 3px solid var(--primario-osc); outline-offset: 2px; }
@@ -30,7 +31,10 @@
     input { width: 100%; min-height: 3rem; padding: 0 .75rem; font-size: 1rem; border-radius: .5rem; border: 1px solid var(--borde); background: var(--fondo); color: var(--texto); }
     .girando { width: 32px; height: 32px; margin: 1rem auto; border: 3px solid var(--borde); border-top-color: var(--primario); border-radius: 50%; animation: g 0.9s linear infinite; }
     @keyframes g { to { transform: rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) { .girando { animation-duration: 3s; } }
+    .progreso { margin-top: 1rem; }
+    .barra { height: 10px; overflow: hidden; border-radius: 999px; background: var(--borde); }
+    .barra > span { display: block; width: 0; height: 100%; background: var(--primario); transition: width .2s ease; }
+    @media (prefers-reduced-motion: reduce) { .girando { animation-duration: 3s; } .barra > span { transition: none; } }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -49,9 +53,20 @@
       <h2 id="t-act">Hay una versión nueva</h2>
       <p>Tienes la <strong id="act-actual"></strong> y ya está disponible la <strong id="act-nueva"></strong> (<span id="act-tamano"></span>).</p>
       <p class="detalle" id="act-notas"></p>
-      <p class="detalle">Se descargará el instalador; ábrelo desde las notificaciones y toca «Actualizar». No pierdes tu sesión ni tus datos.</p>
+      <p class="detalle">La app descarga el instalador y lo abre directamente. Android te pedirá confirmar la instalación. No pierdes tu sesión ni tus datos.</p>
+      <p class="detalle">Si Android muestra «Ajuste restringido», permite la instalación desde Información de la app → Permitir ajustes restringidos.</p>
+      <p class="detalle" id="act-nota"></p>
+
+      <div class="progreso" id="act-progreso" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+        <div class="barra" aria-hidden="true"><span id="act-barra"></span></div>
+        <p class="detalle" id="act-estado" aria-live="polite"></p>
+      </div>
+
       <div class="acciones">
         <button class="primario" id="btn-actualizar" type="button">Actualizar ahora</button>
+        <button class="secundario" id="btn-act-permiso" type="button" hidden>Permitir instalación</button>
+        <button class="secundario" id="btn-act-reintentar" type="button" hidden>Ya permití, continuar</button>
+        <button class="secundario" id="btn-act-navegador" type="button" hidden>Descargar con el navegador</button>
         <button class="secundario" id="btn-despues" type="button">Ahora no, entrar</button>
       </div>
     </section>
@@ -83,6 +98,7 @@
     'use strict';
     const PREDETERMINADO = 'https://cause.iguzman.com.mx';
     const T = window.__TAURI__;
+    const nativo = window.CauceActualizador;
     const $ = (id) => document.getElementById(id);
     const mostrar = (id) => ['cargando', 'actualizacion', 'error', 'config'].forEach((s) => { $(s).hidden = s !== id; });
 
@@ -99,6 +115,7 @@
     let version = '0.0.0';
     let origen = null;
     let info = null;
+    let actualizando = false;
 
     function entrar() {
       $('estado').textContent = 'Abriendo la plataforma…';
@@ -112,6 +129,249 @@
       $('err-motivo').textContent = motivo;
       mostrar('error');
       $('btn-reintentar').focus();
+    }
+
+    function reiniciarBotonActualizar(texto) {
+      $('btn-actualizar').hidden = false;
+      $('btn-actualizar').disabled = false;
+      $('btn-actualizar').textContent = texto || 'Actualizar ahora';
+    }
+
+    function ocultarAccionesActualizacion() {
+      $('btn-act-permiso').hidden = true;
+      $('btn-act-reintentar').hidden = true;
+      $('btn-act-navegador').hidden = true;
+      $('btn-despues').hidden = true;
+    }
+
+    function prepararProgreso() {
+      $('act-progreso').hidden = false;
+      $('act-progreso').setAttribute('aria-valuenow', '0');
+      $('act-barra').style.width = '0%';
+      $('act-estado').textContent = '';
+    }
+
+    function pintarProgreso(recibido, total) {
+      const bytes = Number(recibido) || 0;
+      const tamano = Number(total) || 0;
+      let pct = 0;
+
+      if (tamano > 0) {
+        pct = Math.min(100, Math.max(0, Math.round((bytes / tamano) * 100)));
+        $('act-estado').textContent = 'Descargando… ' + pct + '% (' + mb(bytes) + ' de ' + mb(tamano) + ')';
+      } else {
+        $('act-estado').textContent = 'Descargando… ' + mb(bytes);
+      }
+
+      $('act-barra').style.width = pct + '%';
+      $('act-progreso').setAttribute('aria-valuenow', String(pct));
+    }
+
+    // El puente nativo llama aquí con cada avance de la actualización.
+    window.__cauceActualizacion = function (json) {
+      let evento;
+
+      try {
+        evento = JSON.parse(json);
+      } catch (e) {
+        return;
+      }
+
+      if (evento.estado === 'descargando') {
+        $('act-progreso').hidden = false;
+        pintarProgreso(evento.recibido, evento.total);
+        $('btn-actualizar').hidden = true;
+        ocultarAccionesActualizacion();
+        return;
+      }
+
+      if (evento.estado === 'verificando') {
+        $('act-progreso').hidden = false;
+        $('act-barra').style.width = '100%';
+        $('act-progreso').setAttribute('aria-valuenow', '100');
+        $('act-estado').textContent = 'Verificando el archivo…';
+        return;
+      }
+
+      if (evento.estado === 'permiso') {
+        actualizando = false;
+        $('act-estado').textContent = 'Android necesita que permitas instalar apps desde Cauce para continuar.';
+        $('btn-actualizar').hidden = true;
+        $('btn-act-permiso').hidden = false;
+        $('btn-act-reintentar').hidden = true;
+        $('btn-act-navegador').hidden = true;
+        $('btn-despues').hidden = false;
+        return;
+      }
+
+      if (evento.estado === 'instalando') {
+        $('btn-actualizar').hidden = false;
+        $('btn-actualizar').disabled = true;
+        $('btn-actualizar').textContent = 'Instalando…';
+        ocultarAccionesActualizacion();
+        $('act-estado').textContent = 'Android te pedirá confirmar. Toca «Actualizar» en el aviso del sistema.';
+
+        // Si el instalador se cierra sin actualizar, deja el botón listo para reintentar.
+        window.setTimeout(function () {
+          if (!actualizando) {
+            return;
+          }
+
+          actualizando = false;
+          reiniciarBotonActualizar('Reintentar instalación');
+          $('btn-act-navegador').hidden = false;
+          $('btn-despues').hidden = false;
+          $('act-estado').textContent = 'Si Android no mostró la instalación, vuelve a intentarlo. Si aparece «Ajuste restringido», permite la instalación desde Información de la app.';
+        }, 12000);
+        return;
+      }
+
+      if (evento.estado === 'error') {
+        actualizando = false;
+        $('act-estado').textContent = evento.mensaje || 'No se pudo actualizar.';
+        reiniciarBotonActualizar('Reintentar');
+        $('btn-act-permiso').hidden = true;
+        $('btn-act-reintentar').hidden = true;
+        $('btn-act-navegador').hidden = false;
+        $('btn-despues').hidden = false;
+      }
+    };
+
+    async function actualizar() {
+      if (!info || actualizando) {
+        return;
+      }
+
+      actualizando = true;
+      prepararProgreso();
+      $('act-estado').textContent = 'Preparando la descarga…';
+      $('btn-actualizar').disabled = true;
+      $('btn-actualizar').textContent = 'Actualizando…';
+      ocultarAccionesActualizacion();
+
+      if (nativo && typeof nativo.descargar === 'function') {
+        try {
+          const resultado = nativo.descargar(info.url, info.sha256, info.version);
+
+          if (resultado && resultado !== 'iniciado') {
+            actualizando = false;
+            $('act-estado').textContent = resultado;
+            reiniciarBotonActualizar('Reintentar');
+            $('btn-act-navegador').hidden = false;
+          }
+        } catch (e) {
+          actualizando = false;
+          $('act-estado').textContent = 'No se pudo iniciar la actualización: ' + e;
+          reiniciarBotonActualizar('Reintentar');
+          $('btn-act-navegador').hidden = false;
+        }
+
+        return;
+      }
+
+      // APK anterior a 1.0.3: todavía no tiene el puente nativo. Última vez por navegador.
+      try {
+        await T.core.invoke('abrir_actualizacion', { url: info.url });
+        $('act-estado').textContent = 'Se abrió la descarga en el navegador. Cuando termine, ábrela desde las notificaciones y toca «Actualizar».';
+        $('btn-actualizar').disabled = true;
+        $('btn-actualizar').textContent = 'Descargando… revisa las notificaciones';
+        $('btn-despues').hidden = false;
+      } catch (e) {
+        actualizando = false;
+        $('act-estado').textContent = 'No se pudo abrir la descarga: ' + e;
+        reiniciarBotonActualizar('Reintentar');
+        $('btn-despues').hidden = false;
+      }
+    }
+
+    function pedirPermiso() {
+      if (!nativo || typeof nativo.permiso !== 'function') {
+        return;
+      }
+
+      let resultado = 'error';
+
+      try {
+        resultado = nativo.permiso();
+      } catch (e) {
+        $('act-estado').textContent = 'No se pudo abrir Ajustes: ' + e;
+        $('btn-despues').hidden = false;
+        return;
+      }
+
+      if (resultado === 'concedido') {
+        reintentar();
+        return;
+      }
+
+      if (resultado === 'abierto') {
+        $('act-estado').textContent = 'Activa «Permitir desde esta fuente» y vuelve a Cauce.';
+        $('btn-act-permiso').hidden = true;
+        $('btn-act-reintentar').hidden = false;
+        $('btn-despues').hidden = false;
+        return;
+      }
+
+      $('act-estado').textContent = resultado;
+      $('btn-despues').hidden = false;
+    }
+
+    function reintentar() {
+      if (!nativo || typeof nativo.reintentar !== 'function' || actualizando) {
+        return;
+      }
+
+      actualizando = true;
+      ocultarAccionesActualizacion();
+
+      let resultado = 'error';
+
+      try {
+        resultado = nativo.reintentar();
+      } catch (e) {
+        actualizando = false;
+        $('act-estado').textContent = 'No se pudo reintentar: ' + e;
+        reiniciarBotonActualizar('Reintentar');
+        $('btn-act-navegador').hidden = false;
+        $('btn-despues').hidden = false;
+        return;
+      }
+
+      if (resultado === 'permiso') {
+        actualizando = false;
+        $('act-estado').textContent = 'Todavía falta permitir la instalación desde Cauce.';
+        $('btn-act-permiso').hidden = false;
+        $('btn-act-reintentar').hidden = false;
+        return;
+      }
+
+      if (resultado === 'instalando') {
+        $('btn-actualizar').hidden = false;
+        $('btn-actualizar').disabled = true;
+        $('btn-actualizar').textContent = 'Instalando…';
+        return;
+      }
+
+      if (resultado && resultado !== 'iniciado') {
+        actualizando = false;
+        $('act-estado').textContent = resultado;
+        reiniciarBotonActualizar('Reintentar');
+        $('btn-act-navegador').hidden = false;
+        $('btn-despues').hidden = false;
+      }
+    }
+
+    async function descargarNavegador() {
+      if (!info) {
+        return;
+      }
+
+      try {
+        await T.core.invoke('abrir_actualizacion', { url: info.url });
+        $('act-estado').textContent = 'Se abrió la descarga en el navegador. Cuando termine, ábrela desde las notificaciones y toca «Actualizar».';
+      } catch (e) {
+        $('act-estado').textContent = 'No se pudo abrir la descarga: ' + e;
+      }
     }
 
     async function iniciar() {
@@ -145,17 +405,28 @@
         $('act-nueva').textContent = info.version;
         $('act-tamano').textContent = mb(info.tamano);
         $('act-notas').textContent = info.notas || '';
+        $('act-nota').textContent = nativo && typeof nativo.descargar === 'function'
+          ? 'La actualización se descarga e instala desde Cauce.'
+          : 'Esta versión todavía usa el navegador para descargar el APK. Después de actualizar, las siguientes serán dentro de la app.';
+        actualizando = false;
+        prepararProgreso();
+        $('act-progreso').hidden = true;
+        $('act-estado').textContent = '';
+        reiniciarBotonActualizar('Actualizar ahora');
+        ocultarAccionesActualizacion();
+        $('btn-despues').hidden = false;
         mostrar('actualizacion');
         $('btn-actualizar').focus();
         return;
       }
+
       entrar();
     }
 
-    $('btn-actualizar').addEventListener('click', async () => {
-      try { await T.core.invoke('abrir_actualizacion', { url: info.url }); } catch (e) { fallo('no se pudo abrir la descarga: ' + e); return; }
-      $('btn-actualizar').textContent = 'Descargando… revisa las notificaciones';
-    });
+    $('btn-actualizar').addEventListener('click', actualizar);
+    $('btn-act-permiso').addEventListener('click', pedirPermiso);
+    $('btn-act-reintentar').addEventListener('click', reintentar);
+    $('btn-act-navegador').addEventListener('click', descargarNavegador);
     $('btn-despues').addEventListener('click', entrar);
     $('btn-reintentar').addEventListener('click', iniciar);
     $('btn-config').addEventListener('click', () => { $('cfg-url').value = leer('servidor') || PREDETERMINADO; mostrar('config'); $('cfg-url').focus(); });
@@ -171,6 +442,8 @@
     $('cfg-url').addEventListener('input', () => $('cfg-url').setCustomValidity(''));
 
     // index.html?servidor=1 abre directo el formulario para cambiar de servidor.
+    // index.html?actualizar=1 viene del botón «Actualizar» de la app: si hay
+    // versión nueva muestra la tarjeta y enfoca el botón; si no, entra normal.
     if (new URLSearchParams(location.search).has('servidor')) {
       T.app.getVersion().then((v) => { version = v; $('version').textContent = 'Versión ' + v; });
       $('btn-config').click();

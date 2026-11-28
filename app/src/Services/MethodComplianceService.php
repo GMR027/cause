@@ -38,7 +38,7 @@ final class MethodComplianceService
             $type = (string) ($category['tipo'] ?? '');
             $name = (string) ($category['nombre'] ?? '');
 
-            if ($type === 'controlada' || $type === 'no_controlado') {
+            if (in_array($type, ['controlada', 'mejora', 'no_controlado'], true)) {
                 $assigned = $gastos->sumAssignedForPart($userId, $name, $period['inicio'], $period['fin']);
                 $spent = $gastos->sumSpentForPart($userId, $name, $period['inicio'], $period['fin']);
 
@@ -48,7 +48,7 @@ final class MethodComplianceService
 
                 $entries[] = [
                     'nombre' => $name,
-                    'tipo' => 'controlada',
+                    'tipo' => $type === 'no_controlado' ? 'controlada' : $type,
                     'asignado_centavos' => $assigned,
                     'actual_centavos' => $spent,
                     'cumplimiento' => round(GamificationService::compliance(true, $assigned, $spent) * 100, 1),

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cauce\Services;
 
 use Cauce\Config\Database;
+use Cauce\Repositories\CreditCardRepository;
 use Cauce\Repositories\GastoRepository;
 use Cauce\Repositories\IngresoRepository;
 use Cauce\Repositories\MetodoRepository;
@@ -89,7 +90,7 @@ final class GastoService
     }
 
     /**
-     * Categorías que pueden recibir gastos: solo las controladas.
+     * Categorías que pueden recibir gastos: controladas y de mejora.
      *
      * Ahorro, inversión y donación tienen su propio flujo (aportes, retiros y
      * donaciones). Permitir un "gasto" ahí descuadraba los saldos, porque no
@@ -102,7 +103,7 @@ final class GastoService
     {
         return array_values(array_filter(
             $this->categoriasActivas($user),
-            static fn (array $category): bool => (string) ($category['tipo'] ?? '') === 'controlada'
+            static fn (array $category): bool => in_array((string) ($category['tipo'] ?? ''), ['controlada', 'mejora'], true)
         ));
     }
 
@@ -110,7 +111,7 @@ final class GastoService
      * Asignado, usado y disponible de cada categoría del método en el período.
      *
      * Lo "usado" depende del tipo de categoría:
-     * - controlada / no_controlado: gastos asignados a esa parte.
+     * - controlada / mejora / no_controlado: gastos asignados a esa parte.
      * - ahorro: aportaciones a ahorro del período.
      * - inversion: aportaciones normales (no extra) a inversión.
      * - donacion: donaciones normales (no extra).
@@ -390,6 +391,9 @@ final class GastoService
                 'medio_pago' => $gasto['medio_pago'],
                 'estado' => 'asignado',
                 'fuente_exceso' => $split['excedido'] ? 'no_lo_se' : 'no_aplica',
+                'tarjeta_id' => $gasto['tarjeta_id'] ?? null,
+                'tarjeta_monto_centavos' => $gasto['tarjeta_monto_centavos'] ?? null,
+                'tarjeta_monto_principal_centavos' => $gasto['tarjeta_monto_principal_centavos'] ?? null,
             ]);
 
             (new NoControladoRepository($db))->deleteByReferencia($userId, 'gasto_excedido', $gastoId);
@@ -608,10 +612,10 @@ final class GastoService
             $type = (string) ($candidate['tipo'] ?? '');
             $isDebt = str_contains(mb_strtolower($name), 'deuda');
 
-            // Los gastos normales solo van a categorías controladas. La
+            // Los gastos normales van a categorías controladas o de mejora. La
             // excepción son los pagos de deuda, que pueden usar el bolsillo
             // "Deudas/Inversión" de métodos como 70/20/10.
-            if ($name === $part && ($type === 'controlada' || $isDebt)) {
+            if ($name === $part && (in_array($type, ['controlada', 'mejora'], true) || $isDebt)) {
                 $category = $candidate;
                 break;
             }
@@ -626,7 +630,7 @@ final class GastoService
             : null;
         $subcategoryName = null;
 
-        if ($subcategoryId !== null && (string) $category['tipo'] === 'controlada') {
+        if ($subcategoryId !== null && in_array((string) $category['tipo'], ['controlada', 'mejora'], true)) {
             $subcategory = (new SubcategoriaRepository())->findForUser($subcategoryId, $userId);
 
             if ($subcategory === null) {
@@ -688,6 +692,35 @@ final class GastoService
             ? $medium
             : null;
 
+        $cardId = (int) ($datos['tarjeta_id'] ?? 0);
+        $card = null;
+        $cardAmount = null;
+        $cardPrincipalAmount = null;
+
+        if ($cardId > 0) {
+            $card = (new CreditCardRepository())->findForUser($cardId, $userId);
+
+            if ($card === null) {
+                throw new InvalidArgumentException('La tarjeta seleccionada no existe.');
+            }
+
+            if (!empty($card['archivada_at'])) {
+                throw new InvalidArgumentException('La tarjeta seleccionada está archivada.');
+            }
+
+            $cardAmount = (string) $card['moneda'] === $currency
+                ? $amount
+                : (new CurrencyService())->convert(
+                    $user,
+                    $amount,
+                    $currency,
+                    (string) $card['moneda'],
+                    substr($fechaUtc, 0, 10)
+                )['centavos'];
+            $cardPrincipalAmount = $principalAmount;
+            $medium = 'credito';
+        }
+
         $payload = [
             'periodo_inicio' => $period['inicio'],
             'periodo_fin' => $period['fin'],
@@ -710,6 +743,9 @@ final class GastoService
             'confirmado' => (int) ($options['confirmado'] ?? 1),
             'es_recurrente' => (int) ($options['es_recurrente'] ?? 0),
             'gasto_recurrente_id' => $options['gasto_recurrente_id'] ?? null,
+            'tarjeta_id' => $card !== null ? (int) $card['id'] : null,
+            'tarjeta_monto_centavos' => $cardAmount,
+            'tarjeta_monto_principal_centavos' => $cardPrincipalAmount,
         ];
 
         $db = Database::connection();
@@ -718,6 +754,27 @@ final class GastoService
         try {
             if ($ownsTransaction) {
                 $db->beginTransaction();
+            }
+
+            $cards = new CreditCardRepository($db);
+            $oldGasto = !empty($options['update_id'])
+                ? (new GastoRepository($db))->findForUser((int) $options['update_id'], $userId)
+                : null;
+
+            // Si el gasto ya tenía un cargo de tarjeta, se devuelve antes de
+            // aplicar la nueva versión. Los montos guardados evitan diferencias
+            // por tipo de cambio.
+            if ($oldGasto !== null
+                && !empty($oldGasto['tarjeta_id'])
+                && (int) ($oldGasto['tarjeta_monto_centavos'] ?? 0) > 0
+                && $cards->lockForUser((int) $oldGasto['tarjeta_id'], $userId) !== null
+            ) {
+                $cards->revertCharge(
+                    (int) $oldGasto['tarjeta_id'],
+                    $userId,
+                    (int) $oldGasto['tarjeta_monto_centavos'],
+                    (int) ($oldGasto['tarjeta_monto_principal_centavos'] ?? $oldGasto['tarjeta_monto_centavos'])
+                );
             }
 
             if (!empty($options['update_id'])) {
@@ -729,6 +786,21 @@ final class GastoService
                 $gastoId = (int) $options['update_id'];
             } else {
                 $gastoId = (new GastoRepository($db))->create(array_merge($payload, ['user_id' => $userId]));
+            }
+
+            if ($card !== null) {
+                $lockedCard = $cards->lockForUser((int) $card['id'], $userId);
+
+                if ($lockedCard === null || !empty($lockedCard['archivada_at'])) {
+                    throw new InvalidArgumentException('La tarjeta seleccionada ya no está disponible.');
+                }
+
+                $cards->applyCharge(
+                    (int) $card['id'],
+                    $userId,
+                    (int) $cardAmount,
+                    (int) $cardPrincipalAmount
+                );
             }
 
             (new NoControladoRepository($db))->deleteByReferencia($userId, 'gasto_excedido', $gastoId);
@@ -760,7 +832,8 @@ final class GastoService
                 );
             }
 
-            if (empty($options['update_id'])
+            if ($card === null
+                && empty($options['update_id'])
                 && $source === 'deuda'
                 && $split['excedido']
                 && $split['exceso_centavos'] > 0

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cauce\Services;
 
 use Cauce\Config\Database;
+use Cauce\Repositories\CreditCardRepository;
 use Cauce\Repositories\DebtRepository;
 use Cauce\Repositories\NoControladoRepository;
 use PDO;
@@ -43,6 +44,20 @@ final class MovementReversalService
         $gastoId = (int) $gasto['id'];
         $userId = (int) $gasto['user_id'];
         $debts = new DebtRepository($this->db);
+
+        // El gasto pagado con tarjeta devuelve su cargo exacto a la tarjeta.
+        if (!empty($gasto['tarjeta_id']) && (int) ($gasto['tarjeta_monto_centavos'] ?? 0) > 0) {
+            $cards = new CreditCardRepository($this->db);
+
+            if ($cards->lockForUser((int) $gasto['tarjeta_id'], $userId) !== null) {
+                $cards->revertCharge(
+                    (int) $gasto['tarjeta_id'],
+                    $userId,
+                    (int) $gasto['tarjeta_monto_centavos'],
+                    (int) ($gasto['tarjeta_monto_principal_centavos'] ?? $gasto['tarjeta_monto_centavos'])
+                );
+            }
+        }
 
         foreach ($debts->paymentsForGasto($gastoId, $userId) as $payment) {
             $debts->revertPayment($payment);

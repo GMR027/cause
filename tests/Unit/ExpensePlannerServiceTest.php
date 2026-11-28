@@ -208,6 +208,24 @@ final class ExpensePlannerServiceTest extends TestCase
         self::assertContains('planner.errors.amount_invalid', $result['errors']);
     }
 
+    public function test_summary_counts_improvement_as_spending(): void
+    {
+        $categories = [
+            ['nombre' => 'Gastos', 'porcentaje' => 50, 'tipo' => 'controlada', 'orden' => 1],
+            ['nombre' => 'Aprender', 'porcentaje' => 20, 'tipo' => 'mejora', 'orden' => 2],
+            ['nombre' => 'Ahorro', 'porcentaje' => 30, 'tipo' => 'ahorro', 'orden' => 3],
+        ];
+        $percentages = ['Gastos' => 50.0, 'Aprender' => 20.0, 'Ahorro' => 30.0];
+        $reparto = (new RepartoService())->repartirIngreso(100000, $percentages);
+        $sections = $this->service->buildSections($categories, $percentages, $reparto, []);
+        $summary = $this->service->summarize($sections, [], 100000);
+
+        self::assertSame(70000, $summary['gasto_asignado_centavos']);
+        self::assertSame(30000, $summary['apartados_centavos']);
+        self::assertSame(70000, $summary['disponible_gastar_centavos']);
+        self::assertSame('bi-stars', $sections[1]['icon']);
+    }
+
     public function test_validate_rejects_dates_too_far_ahead(): void
     {
         $result = $this->service->validate($this->user(), [

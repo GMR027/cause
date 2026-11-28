@@ -1,6 +1,6 @@
 [package]
 name = "cauce"
-version = "1.0.0"
+version = "1.0.3"
 description = "Cauce para Android: ventana segura hacia la plataforma de finanzas personales"
 authors = ["Edgar Guzman"]
 edition = "2021"
