@@ -117,7 +117,7 @@ $isAdmin = $currentUser !== null && ($currentUser['rol'] ?? 'user') === 'admin';
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
-                navigator.serviceWorker.register('/sw.js').catch(function () {
+                navigator.serviceWorker.register('/sw.js?v=<?= e((string) (@filemtime(base_path('public/sw.js')) ?: 1)) ?>').catch(function () {
                     // La app sigue funcionando sin service worker.
                 });
             });
