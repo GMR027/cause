@@ -318,12 +318,20 @@ $format = static fn (int $cents): string => money_html($cents, $currency);
                         <span class="finance-progress" aria-hidden="true">
                             <span style="width: <?= (int) ($mejoraSummary['progress'] ?? 0) ?>%"></span>
                         </span>
-                        <span class="small text-secondary">
-                            <?= e(__('mejora.card.used', [
-                                ':used' => format_money((int) ($mejoraSummary['spent_centavos'] ?? 0), $currency),
-                                ':assigned' => format_money((int) ($mejoraSummary['assigned_centavos'] ?? 0), $currency),
-                            ])) ?>
-                        </span>
+                        <?php if ((int) ($mejoraSummary['over_centavos'] ?? 0) > 0): ?>
+                            <span class="small text-danger">
+                                <?= e(__('mejora.card.over', [
+                                    ':amount' => format_money((int) $mejoraSummary['over_centavos'], $currency),
+                                ])) ?>
+                            </span>
+                        <?php else: ?>
+                            <span class="small text-secondary">
+                                <?= e(__('mejora.card.used', [
+                                    ':used' => format_money((int) ($mejoraSummary['spent_centavos'] ?? 0), $currency),
+                                    ':assigned' => format_money((int) ($mejoraSummary['assigned_centavos'] ?? 0), $currency),
+                                ])) ?>
+                            </span>
+                        <?php endif; ?>
                     <?php else: ?>
                         <span class="small text-secondary"><?= e(__('mejora.card.no_budget')) ?></span>
                     <?php endif; ?>
