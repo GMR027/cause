@@ -41,7 +41,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # DocumentRoot en /public y fallback a index.php para rutas limpias.
-RUN a2enmod rewrite headers \
+RUN a2enmod rewrite headers deflate \
  && sed -ri 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/*.conf \
  && printf '%s\n' \
       '<Directory /var/www/html/public>' \

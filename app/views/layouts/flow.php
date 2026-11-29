@@ -63,12 +63,7 @@ $flashes = Flash::pull();
         <?= $content ?>
     </main>
 
-    <script>
-        window.CauceI18n = <?= json_encode(
-            $jsI18n ?? [],
-            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE
-        ) ?>;
-    </script>
+    <script src="<?= e(i18n_script((string) $lang)) ?>"></script>
     <?= partial('partials/confirm') ?>
 
     <script src="<?= asset_versioned('js/app.min.js') ?>"></script>

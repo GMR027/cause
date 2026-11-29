@@ -8,7 +8,7 @@ return [
     'remove' => 'Quitar portada',
     'remove_confirm' => '¿Quitar la portada de esta tarjeta?',
     'alt' => 'Portada de :name',
-    'hint' => 'Imagen JPG, PNG, WebP o GIF; se recorta a 200 × 200 px.',
+    'hint' => 'Imagen JPG, PNG, WebP o GIF; se recorta al centro en un cuadrado.',
     'flash' => [
         'saved' => 'Portada actualizada.',
         'removed' => 'Portada eliminada.',

@@ -11,6 +11,32 @@ use Cauce\Services\AuthService;
 
 final class LanguageController
 {
+    /**
+     * Diccionario JavaScript del idioma, cacheable por un año.
+     */
+    public function js(): void
+    {
+        $lang = I18n::normalize(isset($_GET['l']) && is_string($_GET['l']) ? $_GET['l'] : null)
+            ?? I18n::current();
+
+        // Es un asset público: no debe llevar cookies ni cabeceras de sesión.
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+
+        header_remove('Set-Cookie');
+        header_remove('Expires');
+        header_remove('Pragma');
+        header('Content-Type: application/javascript; charset=utf-8');
+        header('Cache-Control: public, max-age=31536000, immutable');
+        header('X-Content-Type-Options: nosniff');
+
+        echo 'window.CauceI18n = ' . json_encode(
+            I18n::jsPayloadFor($lang),
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE
+        ) . ';';
+    }
+
     public function switch(): void
     {
         $lang = I18n::normalize(isset($_GET['lang']) && is_string($_GET['lang']) ? $_GET['lang'] : null);

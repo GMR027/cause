@@ -24,7 +24,10 @@ $isAdmin = $currentUser !== null && ($currentUser['rol'] ?? 'user') === 'admin';
     <meta name="description" content="<?= e(__('common.tagline')) ?>">
     <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
     <title><?= e($pageTitle) ?> · <?= e($appName) ?></title>
-    <?= partial('partials/theme-boot', ['theme' => $theme]) ?>
+    <?= partial('partials/theme-boot', [
+        'theme' => $theme,
+        'allDoodles' => $currentPath === '/ajustes/temas',
+    ]) ?>
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" type="image/png" sizes="32x32" href="<?= asset_versioned('img/favicon-32.png') ?>">
     <link rel="icon" type="image/png" sizes="64x64" href="<?= asset_versioned('img/favicon-64.png') ?>">
@@ -100,11 +103,8 @@ $isAdmin = $currentUser !== null && ($currentUser['rol'] ?? 'user') === 'admin';
         <?= partial('partials/login-fx', ['alias' => (string) ($currentUser['alias'] ?? '')]) ?>
     <?php endif; ?>
 
+    <script src="<?= e(i18n_script((string) $lang)) ?>"></script>
     <script>
-        window.CauceI18n = <?= json_encode(
-            $jsI18n ?? [],
-            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE
-        ) ?>;
         window.CauceUser = <?= json_encode([
             'alias' => (string) ($currentUser['alias'] ?? ''),
             'idioma' => $lang,

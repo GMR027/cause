@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cauce\Services;
 
 use Cauce\Config\Database;
-use Cauce\Repositories\CreditCardRepository;
 use Cauce\Repositories\DebtRepository;
 use Cauce\Repositories\RecurringExpenseRepository;
 use Cauce\Repositories\UserRepository;
@@ -199,13 +198,7 @@ final class DebtService
     {
         $debt = $this->requireDebt($user, $id);
         $userId = (int) $user['id'];
-
-        if ((string) ($debt['origen'] ?? '') === 'tarjeta'
-            && ((int) ($debt['saldo_actual_centavos'] ?? 0) > 0
-                || (new CreditCardRepository($this->db))->hasChargesOrPayments($id, $userId))
-        ) {
-            throw new InvalidArgumentException('cards.errors.has_history');
-        }
+        $isCard = (string) ($debt['origen'] ?? '') === 'tarjeta';
 
         (new CoverService())->forget($userId, 'deuda', $id);
         $this->db->beginTransaction();
@@ -214,6 +207,21 @@ final class DebtService
             $this->db->prepare(
                 'DELETE FROM gastos_recurrentes WHERE deuda_id = ? AND user_id = ?'
             )->execute([$id, $userId]);
+
+            if ($isCard) {
+                // El historial de gastos se conserva, pero deja de apuntar a la tarjeta.
+                $this->db->prepare(
+                    'UPDATE gastos SET tarjeta_id = NULL, tarjeta_monto_centavos = NULL,
+                        tarjeta_monto_principal_centavos = NULL, updated_at = NOW()
+                     WHERE user_id = ? AND tarjeta_id = ?'
+                )->execute([$userId, $id]);
+
+                // Los recurrentes de la tarjeta no deben seguir cobrando solos.
+                $this->db->prepare(
+                    'UPDATE gastos_recurrentes SET activo = 0, tarjeta_id = NULL, updated_at = NOW()
+                     WHERE user_id = ? AND tarjeta_id = ?'
+                )->execute([$userId, $id]);
+            }
 
             // Préstamo de una bolsa: la bolsa vuelve a como estaba antes de la deuda
             // (se borran el retiro original y lo que los pagos le devolvieron).

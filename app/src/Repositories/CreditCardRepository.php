@@ -85,6 +85,7 @@ final class CreditCardRepository
         $userId = (int) $data['user_id'];
         $currency = (string) $data['moneda'];
         $balance = max(0, (int) $data['saldo_actual_centavos']);
+        $total = max($balance, (int) ($data['monto_total_centavos'] ?? $balance));
         $today = gmdate('Y-m-d');
         $converter = new CurrencyService();
         $minimum = $data['pago_minimo_centavos'] !== null ? (int) $data['pago_minimo_centavos'] : null;
@@ -94,13 +95,13 @@ final class CreditCardRepository
                 (user_id, nombre, monto_total_centavos, saldo_actual_centavos,
                  monto_total_principal_centavos, saldo_actual_principal_centavos,
                  moneda, origen, banco, marca, ultimos4, titular,
-                 limite_credito_centavos, gat, dia_corte, dia_pago, notas,
+                 limite_credito_centavos, gat, dia_corte, dia_pago, notas, color_plastico,
                  tasa_interes, pago_minimo_centavos, pago_minimo_principal_centavos,
                  fecha_limite, activa, archivada_at, created_at, updated_at)
              VALUES
                 (:user_id, :nombre, :total, :saldo, :total_principal, :saldo_principal,
                  :moneda, 'tarjeta', :banco, :marca, :ultimos4, :titular,
-                 :limite, :gat, :corte, :pago, :notas,
+                 :limite, :gat, :corte, :pago, :notas, :color,
                  :tasa, :minimo, :minimo_principal,
                  :fecha_limite, :activa, NULL, NOW(), NOW())"
         );
@@ -108,9 +109,9 @@ final class CreditCardRepository
         $stmt->execute([
             ':user_id' => $userId,
             ':nombre' => $data['nombre'],
-            ':total' => $balance,
+            ':total' => $total,
             ':saldo' => $balance,
-            ':total_principal' => $converter->toPrincipalForUserId($userId, $balance, $currency, $today),
+            ':total_principal' => $converter->toPrincipalForUserId($userId, $total, $currency, $today),
             ':saldo_principal' => $converter->toPrincipalForUserId($userId, $balance, $currency, $today),
             ':moneda' => $currency,
             ':banco' => $data['banco'] ?? null,
@@ -122,6 +123,7 @@ final class CreditCardRepository
             ':corte' => $data['dia_corte'] ?? null,
             ':pago' => $data['dia_pago'] ?? null,
             ':notas' => $data['notas'] ?? null,
+            ':color' => $data['color_plastico'] ?? null,
             ':tasa' => $data['tasa_interes'] ?? null,
             ':minimo' => $minimum,
             ':minimo_principal' => $minimum !== null
@@ -143,11 +145,17 @@ final class CreditCardRepository
         $today = gmdate('Y-m-d');
         $converter = new CurrencyService();
         $minimum = $data['pago_minimo_centavos'] !== null ? (int) $data['pago_minimo_centavos'] : null;
+        $balance = max(0, (int) $data['saldo_actual_centavos']);
+        $total = max($balance, (int) ($data['monto_total_centavos'] ?? $balance));
 
         $stmt = $this->db->prepare(
             'UPDATE deudas SET
                 nombre = ?, moneda = ?, banco = ?, marca = ?, ultimos4 = ?, titular = ?,
                 limite_credito_centavos = ?, gat = ?, dia_corte = ?, dia_pago = ?, notas = ?,
+                color_plastico = ?,
+                monto_total_centavos = ?, saldo_actual_centavos = ?,
+                monto_total_principal_centavos = ?, saldo_actual_principal_centavos = ?,
+                activa = ?,
                 tasa_interes = ?, pago_minimo_centavos = ?, pago_minimo_principal_centavos = ?,
                 fecha_limite = ?, updated_at = NOW()
              WHERE id = ? AND user_id = ? AND origen = \'tarjeta\''
@@ -165,6 +173,12 @@ final class CreditCardRepository
             $data['dia_corte'] ?? null,
             $data['dia_pago'] ?? null,
             $data['notas'] ?? null,
+            $data['color_plastico'] ?? null,
+            $total,
+            $balance,
+            $converter->toPrincipalForUserId($userId, $total, $currency, $today),
+            $converter->toPrincipalForUserId($userId, $balance, $currency, $today),
+            $balance > 0 ? 1 : 0,
             $data['tasa_interes'] ?? null,
             $minimum,
             $minimum !== null ? $converter->toPrincipalForUserId($userId, $minimum, $currency, $today) : null,
@@ -172,22 +186,6 @@ final class CreditCardRepository
             $id,
             $userId,
         ]);
-
-        // La moneda de la tarjeta solo cambia si no tiene consumo ni historial.
-        if ((string) $data['moneda_original'] !== $currency) {
-            $this->db->prepare(
-                "UPDATE deudas SET
-                    monto_total_principal_centavos = ?,
-                    saldo_actual_principal_centavos = ?,
-                    updated_at = NOW()
-                 WHERE id = ? AND user_id = ?"
-            )->execute([
-                $converter->toPrincipalForUserId($userId, (int) $data['saldo_actual_centavos'], $currency, $today),
-                $converter->toPrincipalForUserId($userId, (int) $data['saldo_actual_centavos'], $currency, $today),
-                $id,
-                $userId,
-            ]);
-        }
     }
 
     public function archive(int $id, int $userId): void

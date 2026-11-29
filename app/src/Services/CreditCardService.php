@@ -82,6 +82,7 @@ final class CreditCardService
             $card['archivada'] = !empty($card['archivada_at']);
             $card['recurrentes_activos'] = (int) ($card['recurrentes_activos'] ?? 0);
             $card['gastos_count'] = (int) ($card['gastos_count'] ?? 0);
+            $card = $this->withDesign($card);
             $breakdown = $this->repo->breakdownForCard($cardId, $userId, $inicio, $fin);
             $card['top_categoria'] = $breakdown[0]['subcategoria'] ?? null;
             $card['top_categoria_centavos'] = (int) ($breakdown[0]['total_centavos'] ?? 0);
@@ -174,6 +175,7 @@ final class CreditCardService
             ? (int) $today->diff(new DateTimeImmutable($nextPayment, $today->getTimezone()))->format('%r%a')
             : null;
         $card['archivada'] = !empty($card['archivada_at']);
+        $card = $this->withDesign($card);
         $recurringActive = array_values(array_filter(
             $recurring,
             static fn (array $row): bool => (int) ($row['activo'] ?? 0) === 1
@@ -190,7 +192,8 @@ final class CreditCardService
             'scope' => $scope,
             'period' => ['inicio' => $inicio, 'fin' => $fin],
             'can_archive' => $balance <= 0,
-            'can_delete' => $balance <= 0 && !$this->repo->hasChargesOrPayments($id, $userId),
+            'can_delete' => true,
+            'has_history' => $charges !== [] || $payments !== [],
             'currency' => (new CurrencyService())->principal($user),
         ];
     }
@@ -230,7 +233,6 @@ final class CreditCardService
             throw new InvalidArgumentException('cards.errors.currency_locked');
         }
 
-        $normalized['saldo_actual_centavos'] = (int) $card['saldo_actual_centavos'];
         $normalized['moneda_original'] = (string) $card['moneda'];
         $this->repo->update($id, (int) $user['id'], $normalized);
     }
@@ -275,17 +277,7 @@ final class CreditCardService
      */
     public function delete(array $user, int $id): void
     {
-        $card = $this->requireCard($user, $id);
-
-        if ((int) $card['saldo_actual_centavos'] > 0) {
-            throw new InvalidArgumentException('cards.errors.balance_delete');
-        }
-
-        if ($this->repo->hasChargesOrPayments($id, (int) $user['id'])) {
-            throw new InvalidArgumentException('cards.errors.has_history');
-        }
-
-        $this->repo->deactivateRecurring($id, (int) $user['id']);
+        $this->requireCard($user, $id);
         (new DebtService())->delete($user, $id);
     }
 
@@ -327,9 +319,20 @@ final class CreditCardService
                 ? (string) $data['moneda']
                 : (string) ($existing['moneda'] ?? $user['moneda_activa'] ?? 'MXN')
         );
+        $balanceInput = parse_money_cents((string) ($data['saldo_actual'] ?? ''));
         $balance = $existing !== null
-            ? max(0, (int) $existing['saldo_actual_centavos'])
-            : (parse_money_cents((string) ($data['saldo_actual'] ?? '')) ?? 0);
+            ? ($balanceInput ?? max(0, (int) $existing['saldo_actual_centavos']))
+            : ($balanceInput ?? 0);
+        $total = $existing !== null
+            ? max((int) $existing['monto_total_centavos'], $balance)
+            : $balance;
+        $colorInput = trim((string) ($data['color_plastico'] ?? ''));
+        $color = self::validColor($colorInput);
+
+        if ($colorInput !== '' && $color === null) {
+            throw new InvalidArgumentException('cards.errors.color');
+        }
+
         $limit = $this->moneyOrNull($data['limite_credito'] ?? null);
         $minimum = $this->moneyOrNull($data['pago_minimo'] ?? null);
         $rate = $this->decimalOrNull($data['tasa_interes'] ?? null, 0, 100);
@@ -380,6 +383,8 @@ final class CreditCardService
             'nombre' => mb_substr($name, 0, 120),
             'moneda' => $currency,
             'saldo_actual_centavos' => $balance,
+            'monto_total_centavos' => $total,
+            'color_plastico' => $color,
             'banco' => $this->textOrNull($data['banco'] ?? null, 80),
             'marca' => $this->textOrNull($data['marca'] ?? null, 40),
             'ultimos4' => $last4 !== '' ? $last4 : null,
@@ -409,6 +414,84 @@ final class CreditCardService
         }
 
         return $card;
+    }
+
+    /**
+     * Campos derivados del diseño del plástico (color, imagen y contraste).
+     *
+     * @param array<string, mixed> $card
+     * @return array<string, mixed>
+     */
+    private function withDesign(array $card): array
+    {
+        $color = self::validColor($card['color_plastico'] ?? null);
+        $path = isset($card['portada_path']) && is_string($card['portada_path']) && $card['portada_path'] !== ''
+            ? $card['portada_path']
+            : null;
+        $id = (int) ($card['id'] ?? 0);
+
+        $card['plastico_color'] = $color;
+        $card['plastico_color_claro'] = $color !== null ? self::mixColor($color, '#ffffff', 0.30) : null;
+        $card['plastico_color_oscuro'] = $color !== null ? self::mixColor($color, '#000000', 0.28) : null;
+        $card['plastico_texto'] = $path !== null
+            ? '#ffffff'
+            : ($color !== null ? self::inkColor($color) : '#ffffff');
+        $card['plastico_imagen_url'] = $path !== null && $id > 0
+            ? '/portadas/ver?tipo=tarjeta&id=' . $id . '&v=' . substr(md5($path), 0, 8)
+            : null;
+
+        return $card;
+    }
+
+    /** Color hexadecimal válido o null. */
+    public static function validColor(mixed $value): ?string
+    {
+        if (!is_scalar($value)) {
+            return null;
+        }
+
+        $color = strtoupper(trim((string) $value));
+
+        return preg_match('/^#[0-9A-F]{6}$/', $color) === 1 ? $color : null;
+    }
+
+    private static function inkColor(string $hex): string
+    {
+        [$r, $g, $b] = self::hexToRgb($hex);
+        $linear = static function (int $channel): float {
+            $value = $channel / 255;
+
+            return $value <= 0.03928 ? $value / 12.92 : (($value + 0.055) / 1.055) ** 2.4;
+        };
+        $luminance = 0.2126 * $linear($r) + 0.7152 * $linear($g) + 0.0722 * $linear($b);
+
+        return $luminance > 0.55 ? '#1b1b1b' : '#ffffff';
+    }
+
+    private static function mixColor(string $hex, string $target, float $weight): string
+    {
+        [$r, $g, $b] = self::hexToRgb($hex);
+        [$tr, $tg, $tb] = self::hexToRgb($target);
+        $mix = static fn (int $from, int $to): string => str_pad(
+            dechex((int) round($from + ($to - $from) * $weight)),
+            2,
+            '0',
+            STR_PAD_LEFT
+        );
+
+        return '#' . $mix($r, $tr) . $mix($g, $tg) . $mix($b, $tb);
+    }
+
+    /**
+     * @return array{0: int, 1: int, 2: int}
+     */
+    private static function hexToRgb(string $hex): array
+    {
+        return [
+            (int) hexdec(substr($hex, 1, 2)),
+            (int) hexdec(substr($hex, 3, 2)),
+            (int) hexdec(substr($hex, 5, 2)),
+        ];
     }
 
     /**

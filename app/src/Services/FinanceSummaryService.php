@@ -8,17 +8,19 @@ use Cauce\Repositories\DebtRepository;
 use Cauce\Repositories\DonationRepository;
 use Cauce\Repositories\InvestmentRepository;
 use Cauce\Repositories\SavingsRepository;
+use Cauce\Repositories\SharingRepository;
 
 /**
- * Resumen de ahorro, inversión, donación y deudas para Inicio.
+ * Resumen de ahorro, inversión, donación, mejora, compartir y deudas para Inicio.
  */
 final class FinanceSummaryService
 {
     /**
      * @param array<string, mixed> $user
+     * @param array<string, array{tipo: string, asignado: int, gastado: int, disponible: int}>|null $availableMap
      * @return array<string, mixed>
      */
-    public function forUser(array $user): array
+    public function forUser(array $user, ?array $availableMap = null): array
     {
         $savings = new SavingsRepository();
         $investments = new InvestmentRepository();
@@ -42,6 +44,10 @@ final class FinanceSummaryService
         $period = $support->period($user);
         $donationPeriod = $donations->sumPeriod($userId, $period['inicio'], $period['fin']);
         $donationAssigned = $support->assignedForType($user, 'donacion');
+        $sharingPeriod = (new SharingRepository())->sumPeriodNormal($userId, $period['inicio'], $period['fin']);
+        $sharingAssigned = $support->assignedForType($user, 'compartir');
+        $sharingActive = $support->activeCategoriesByType($user, 'compartir') !== [];
+        $mejora = (new MejoraService())->summary($user, $availableMap);
         $debtOriginal = 0;
         $debtBalance = 0;
         $debtActive = 0;
@@ -76,6 +82,16 @@ final class FinanceSummaryService
                     ? min(100, (int) round(($donationPeriod / $donationAssigned) * 100))
                     : 0,
             ],
+            'sharing' => [
+                'active' => $sharingActive,
+                'period_centavos' => $sharingPeriod,
+                'assigned_centavos' => $sharingAssigned,
+                'available_centavos' => max(0, $sharingAssigned - $sharingPeriod),
+                'progress' => $sharingAssigned > 0
+                    ? min(100, (int) round(($sharingPeriod / $sharingAssigned) * 100))
+                    : 0,
+            ],
+            'mejora' => $mejora,
             'debt' => [
                 'balance_centavos' => $debtBalance,
                 'active' => $debtActive,

@@ -1119,6 +1119,7 @@ CREATE TABLE `deudas` (
     `dia_corte` TINYINT UNSIGNED NULL,
     `dia_pago` TINYINT UNSIGNED NULL,
     `notas` VARCHAR(255) NULL,
+    `color_plastico` CHAR(7) NULL,
     `monto_total_principal_centavos` BIGINT NULL,
     `saldo_actual_principal_centavos` BIGINT NULL,
     `pago_minimo_principal_centavos` BIGINT NULL,

@@ -109,6 +109,17 @@ if (!function_exists('asset_versioned')) {
     }
 }
 
+if (!function_exists('i18n_script')) {
+    /**
+     * URL cacheable del diccionario JavaScript del idioma.
+     */
+    function i18n_script(string $lang): string
+    {
+        return '/idioma/js?l=' . rawurlencode($lang)
+            . '&v=' . rawurlencode(\Cauce\Helpers\I18n::assetVersion($lang));
+    }
+}
+
 if (!function_exists('base_path')) {
     /**
      * Ruta absoluta dentro del proyecto.

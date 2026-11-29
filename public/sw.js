@@ -2,7 +2,7 @@
 
 /* Cauce · service worker de Web Push y shell offline. */
 
-const SHELL_CACHE = 'cauce-shell-v6';
+const SHELL_CACHE = 'cauce-shell-v7';
 const SHELL_ASSETS = [
     '/assets/css/app.min.css',
     '/assets/js/app.min.js',
@@ -47,16 +47,27 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    if (url.pathname.startsWith('/assets/')) {
+    // Assets versionados por filemtime e idioma versionado: cache primero.
+    if (url.pathname.startsWith('/assets/') || url.pathname === '/idioma/js') {
+        const network = fetch(request).then((response) => {
+            if (response.ok) {
+                const copy = response.clone();
+                caches.open(SHELL_CACHE).then((cache) => cache.put(request, copy));
+            }
+
+            return response;
+        });
+
         event.respondWith(
-            fetch(request).then((response) => {
-                if (response.ok) {
-                    const copy = response.clone();
-                    caches.open(SHELL_CACHE).then((cache) => cache.put(request, copy));
+            caches.match(request).then((cached) => {
+                if (cached) {
+                    event.waitUntil(network.catch(() => undefined));
+
+                    return cached;
                 }
 
-                return response;
-            }).catch(() => caches.match(request))
+                return network;
+            })
         );
     }
 });

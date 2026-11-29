@@ -30,7 +30,8 @@ return [
                 ['label' => 'nav.deseos', 'icon' => 'bi-stars', 'route' => '/deseos'],
                 ['label' => 'nav.inversion', 'icon' => 'bi-graph-up-arrow', 'route' => '/inversion'],
                 ['label' => 'nav.donacion', 'icon' => 'bi-heart', 'route' => '/donacion'],
-                // Solo aparece si el método activo tiene la categoría Compartir (p. ej. Cinco frascos).
+                // Solo aparecen si el método activo tiene categorías de ese tipo con porcentaje.
+                ['label' => 'nav.mejora', 'icon' => 'bi-stars', 'route' => '/mejora', 'requires_category' => 'mejora'],
                 ['label' => 'nav.compartir', 'icon' => 'bi-people', 'route' => '/compartir', 'requires_category' => 'compartir'],
             ],
         ],

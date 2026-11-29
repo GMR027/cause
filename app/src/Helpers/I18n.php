@@ -16,6 +16,14 @@ final class I18n
     public const FALLBACK = 'es';
     public const COOKIE = 'app_lang';
 
+    private const FILES = [
+        'common', 'auth', 'nav', 'settings', 'themes', 'onboarding', 'app', 'income',
+        'expenses', 'finance', 'savings', 'investment', 'donation', 'moves', 'notifications',
+        'search', 'summary', 'calendar', 'gamification', 'wishlist', 'admin', 'legal',
+        'privacy', 'statements', 'debts', 'reports', 'projection', 'lessons', 'score',
+        'currency', 'landing', 'support', 'about', 'subcategories', 'planner', 'cards', 'mejora',
+    ];
+
     private static string $lang = self::FALLBACK;
 
     /** @var array<string, array<string, mixed>> */
@@ -97,23 +105,57 @@ final class I18n
      */
     public static function jsPayload(): array
     {
+        return self::jsPayloadFor(self::$lang);
+    }
+
+    /**
+     * Diccionario JavaScript de un idioma concreto.
+     *
+     * @return array<string, mixed>
+     */
+    public static function jsPayloadFor(string $lang): array
+    {
+        $lang = self::normalize($lang) ?? self::FALLBACK;
+
         return [
-            'lang' => self::$lang,
-            'locale' => str_replace('_', '-', Locale::locale(self::$lang)),
+            'lang' => $lang,
+            'locale' => str_replace('_', '-', Locale::locale($lang)),
             'currency' => 'MXN',
-            'translations' => self::dictionary(self::$lang),
-            'fallbackTranslations' => self::dictionary(self::FALLBACK),
+            'translations' => self::dictionaryFor($lang),
+            // El español ya es el fallback: no se duplica en el archivo.
+            'fallbackTranslations' => $lang === self::FALLBACK ? [] : self::dictionaryFor(self::FALLBACK),
         ];
+    }
+
+    /**
+     * Versión para cachear el script de traducciones.
+     */
+    public static function assetVersion(?string $lang = null): string
+    {
+        $lang = self::normalize($lang) ?? self::$lang;
+        $files = glob(base_path('lang/' . $lang . '/*.php')) ?: [];
+
+        if ($lang !== self::FALLBACK) {
+            $files = array_merge($files, glob(base_path('lang/' . self::FALLBACK . '/*.php')) ?: []);
+        }
+
+        $version = @filemtime(base_path('app/src/Helpers/I18n.php')) ?: 0;
+
+        foreach ($files as $file) {
+            $version = max($version, @filemtime($file) ?: 0);
+        }
+
+        return (string) $version;
     }
 
     /**
      * @return array<string, mixed>
      */
-    private static function dictionary(string $lang): array
+    private static function dictionaryFor(string $lang): array
     {
         $dictionary = [];
 
-        foreach (['common', 'auth', 'nav', 'settings', 'themes', 'onboarding', 'app', 'income', 'expenses', 'finance', 'savings', 'investment', 'donation', 'moves', 'notifications', 'search', 'summary', 'calendar', 'gamification', 'wishlist', 'admin', 'legal', 'privacy', 'statements', 'debts', 'reports', 'projection', 'lessons', 'score', 'currency', 'landing', 'support', 'about', 'subcategories', 'planner'] as $file) {
+        foreach (self::FILES as $file) {
             $dictionary[$file] = self::load($lang, $file);
         }
 

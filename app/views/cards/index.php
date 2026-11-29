@@ -89,22 +89,7 @@ $dateLabel = static function (?string $value): string {
                 $archived = !empty($card['archivada']);
                 ?>
                 <article class="debt-card credit-card-tile">
-                    <div class="credit-card-brand">
-                        <?php if (!empty($card['banco'])): ?>
-                            <span class="credit-card-bank"><?= e((string) $card['banco']) ?></span>
-                        <?php endif; ?>
-                        <span class="credit-card-name"><?= e((string) $card['nombre']) ?></span>
-                    </div>
-
-                    <div class="credit-card-number">
-                        <i class="bi bi-credit-card-2-front" aria-hidden="true"></i>
-                        <span>•••• <?= e((string) ($card['ultimos4'] ?? '••••')) ?></span>
-                    </div>
-
-                    <div class="credit-card-meta">
-                        <span><?= e((string) ($card['marca'] ?? '—')) ?></span>
-                        <span><?= e($cardCurrency) ?></span>
-                    </div>
+                    <?= partial('cards/_plastic', ['card' => $card, 'compact' => true]) ?>
 
                     <div class="mt-3">
                         <span class="small text-secondary d-block"><?= e(__('cards.fields.balance')) ?></span>
@@ -158,6 +143,9 @@ $dateLabel = static function (?string $value): string {
                                 data-payment="<?= e((string) ($card['dia_pago'] ?? '')) ?>"
                                 data-notes="<?= e((string) ($card['notas'] ?? '')) ?>"
                                 data-currency="<?= e($cardCurrency) ?>"
+                                data-balance="<?= e($rawMoney((int) ($card['saldo_centavos'] ?? 0))) ?>"
+                                data-color="<?= e((string) ($card['plastico_color'] ?? '')) ?>"
+                                data-cover-url="<?= e((string) ($card['plastico_imagen_url'] ?? '')) ?>"
                                 data-bs-toggle="offcanvas" data-bs-target="#cardForm">
                             <?= e(__('common.actions.edit')) ?>
                         </button>

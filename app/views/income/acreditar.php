@@ -281,6 +281,7 @@ $sectionIcons = [
 
             <div class="d-flex flex-wrap gap-2 mb-3">
                 <?php foreach ([
+                    ['key' => 'learning', 'name' => __('income.acreditar.presets.learning'), 'type' => 'mejora'],
                     ['key' => 'education', 'name' => __('income.acreditar.presets.education'), 'type' => 'mejora'],
                     ['key' => 'improvement', 'name' => __('income.acreditar.presets.improvement'), 'type' => 'mejora'],
                     ['key' => 'personal', 'name' => __('income.acreditar.presets.personal'), 'type' => 'mejora'],

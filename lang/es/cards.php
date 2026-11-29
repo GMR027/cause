@@ -12,7 +12,7 @@ return [
     'pay' => 'Registrar pago',
     'archive' => 'Archivar tarjeta',
     'confirm_archive' => '¿Archivar esta tarjeta? Dejará de aparecer en los selectores y sus recurrentes activos se desactivarán. El historial se conserva.',
-    'confirm_delete' => '¿Eliminar esta tarjeta? Solo se permite si no tiene consumo ni historial de cargos o pagos.',
+    'confirm_delete' => '¿Eliminar la tarjeta :name? Se quitará su consumo de :amount de tus deudas. Los gastos pagados con ella seguirán en tu historial sin la tarjeta, los pagos registrados a ella se borrarán y sus recurrentes se desactivarán.',
     'summary' => [
         'balance' => 'Consumo actual',
         'limit' => 'Límite total',
@@ -30,6 +30,15 @@ return [
         'limit' => 'Límite de crédito',
         'balance' => 'Consumo actual',
         'balance_hint' => 'Si ya tiene saldo, escríbelo aquí',
+        'balance_edit_hint' => 'Ajustarlo no crea un gasto ni un pago; los movimientos ya registrados no cambian.',
+        'color' => 'Color del plástico',
+        'color_default' => 'Predeterminado',
+        'color_custom' => 'Otro color',
+        'color_option' => 'Color :color',
+        'color_hint' => 'Se usa cuando la tarjeta no tiene imagen.',
+        'image' => 'Imagen del plástico',
+        'image_remove' => 'Quitar imagen',
+        'image_hint' => 'JPG, PNG, WebP o GIF; se recorta al centro (máximo 8 MB).',
         'rate' => 'Tasa de interés anual',
         'gat' => 'GAT anual',
         'minimum' => 'Pago mínimo',
@@ -44,7 +53,7 @@ return [
         'day_value' => 'Día :day de cada mes',
     ],
     'form' => [
-        'edit_hint' => 'El consumo no se edita aquí: cambia con los gastos que registres y con los pagos de la tarjeta.',
+        'edit_hint' => 'Puedes ajustar el consumo, el color y la imagen. Los gastos y pagos ya registrados no se modifican.',
     ],
     'card' => [
         'used' => ':percent% usado',
@@ -104,9 +113,9 @@ return [
     ],
     'maintenance' => [
         'title' => 'Mantenimiento',
-        'hint' => 'Archiva una tarjeta sin consumo para conservar su historial, o elimínala si fue un registro equivocado y no tiene cargos.',
+        'hint' => 'Archiva una tarjeta para ocultarla conservando su historial, o elimínala si ya no la vas a usar.',
         'archive_hint' => 'Para archivar la tarjeta primero paga su consumo actual.',
-        'delete_hint' => 'Solo se puede eliminar una tarjeta sin consumo, cargos ni pagos.',
+        'delete_hint' => 'Eliminar quita la tarjeta y su consumo de tus deudas. Los gastos quedan en tu historial sin la tarjeta y los pagos de la tarjeta se borran.',
     ],
     'payment' => [
         'title' => 'Pago de tarjeta',
@@ -141,6 +150,7 @@ return [
         'day' => 'El día debe ser un número entre 1 y 31.',
         'date' => 'La fecha no es válida.',
         'currency_locked' => 'No puedes cambiar la moneda de una tarjeta con consumo o historial.',
+        'color' => 'El color debe ser un hexadecimal como #157F6B.',
         'balance' => 'Para archivar la tarjeta primero debes liquidar su consumo.',
         'balance_delete' => 'No puedes eliminar una tarjeta con consumo pendiente.',
         'has_history' => 'No puedes eliminar una tarjeta con cargos o pagos. Archívala para conservar el historial.',

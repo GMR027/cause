@@ -21,6 +21,7 @@
 | `sql/cluster-seed-rates.sql` | Tasas iniciales USD/EUR solo para una base nueva |
 | `sql/migrations/20261114_savings_bags_investment.sql` | Bolsas de ahorro, transferencias y portafolio |
 | `sql/migrations/20261114_wishlist_goals_covers.sql` | Abonos a deseos y portadas de tarjetas |
+| `sql/migrations/20261128_tarjetas_plastico.sql` | Color del plástico de tarjetas de crédito |
 | `bin/quotes.php` | Actualiza cotizaciones de BMV/EUA y cripto |
 | `helm/cause/templates/cronjob-quotes.yaml` | CronJob diario de cotizaciones |
 | `helm/cause/` | Chart con app, MySQL, PVCs, Secret e Ingress/TLS |

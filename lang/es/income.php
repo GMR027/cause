@@ -61,6 +61,7 @@ return [
         'apply_current' => 'Aplicar también a este ingreso',
         'apply_current_hint' => 'Solo si aún no has acreditado, justificado o mandado categorías a No controlado.',
         'presets' => [
+            'learning' => 'Aprendizaje',
             'education' => 'Educación',
             'improvement' => 'Mejora',
             'personal' => 'Desarrollo personal',

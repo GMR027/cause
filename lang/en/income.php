@@ -61,6 +61,7 @@ return [
         'apply_current' => 'Apply to this income too',
         'apply_current_hint' => 'Only if you have not credited, justified or sent categories to Uncontrolled yet.',
         'presets' => [
+            'learning' => 'Learning',
             'education' => 'Education',
             'improvement' => 'Improvement',
             'personal' => 'Personal growth',

@@ -8,6 +8,7 @@ use Cauce\Helpers\Flash;
 use Cauce\Helpers\Logger;
 use Cauce\Helpers\View;
 use Cauce\Services\AuthService;
+use Cauce\Services\CoverService;
 use Cauce\Services\CreditCardService;
 use Cauce\Services\DebtService;
 use Cauce\Services\MoneyFxService;
@@ -64,9 +65,20 @@ final class CreditCardController
     {
         $user = $this->user();
 
+        if ($_POST === [] && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+            Flash::error('covers.errors.too_big');
+            redirect('/tarjetas');
+        }
+
         try {
             $id = $this->service->create($user, $this->dataFromPost());
+            $coverError = $this->saveCover($user, $id);
             Flash::success('cards.flash.created');
+
+            if ($coverError !== null) {
+                Flash::error($coverError);
+            }
+
             redirect('/tarjetas/ver?id=' . $id);
         } catch (Throwable $exception) {
             $this->flashError($exception);
@@ -80,9 +92,19 @@ final class CreditCardController
         $user = $this->user();
         $id = (int) input('id', '0');
 
+        if ($_POST === [] && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+            Flash::error('covers.errors.too_big');
+            redirect($id > 0 ? '/tarjetas/ver?id=' . $id : '/tarjetas');
+        }
+
         try {
             $this->service->update($user, $id, $this->dataFromPost());
+            $coverError = $this->saveCover($user, $id);
             Flash::success('cards.flash.updated');
+
+            if ($coverError !== null) {
+                Flash::error($coverError);
+            }
         } catch (Throwable $exception) {
             $this->flashError($exception);
         }
@@ -194,8 +216,35 @@ final class CreditCardController
             'dia_corte' => (string) input('dia_corte', ''),
             'dia_pago' => (string) input('dia_pago', ''),
             'notas' => (string) input('notas', ''),
+            'color_plastico' => (string) input('color_plastico', ''),
             'fecha_limite' => (string) input('fecha_limite', ''),
         ];
+    }
+
+    /**
+     * Guarda o quita la imagen del plástico sin impedir que la tarjeta se guarde.
+     *
+     * @param array<string, mixed> $user
+     */
+    private function saveCover(array $user, int $id): ?string
+    {
+        $cover = new CoverService();
+        $file = $_FILES['portada'] ?? null;
+        $hasFile = is_array($file) && (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+
+        try {
+            if ($hasFile) {
+                $cover->upload((int) $user['id'], 'tarjeta', $id, $file);
+            } elseif (!empty($_POST['quitar_portada'])) {
+                $cover->remove((int) $user['id'], 'tarjeta', $id);
+            }
+        } catch (Throwable $exception) {
+            $message = $exception->getMessage();
+
+            return str_starts_with($message, 'covers.errors.') ? $message : 'covers.errors.upload';
+        }
+
+        return null;
     }
 
     /**
@@ -223,7 +272,7 @@ final class CreditCardController
     {
         $message = $exception->getMessage();
 
-        if (str_starts_with($message, 'cards.errors.')) {
+        if (str_starts_with($message, 'cards.errors.') || str_starts_with($message, 'covers.errors.')) {
             Flash::error($message);
             return;
         }

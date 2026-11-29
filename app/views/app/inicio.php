@@ -227,7 +227,7 @@ $format = static fn (int $cents): string => money_html($cents, $currency);
 ]) ?>
 
 <div class="row g-3 mb-4">
-    <div class="col-12 col-md-6 col-xl-3">
+    <div class="col-12 col-md-6 col-xl">
         <a class="finance-tile" href="/ahorro">
             <span class="finance-tile-icon finance-tile-savings" aria-hidden="true">
                 <i class="bi bi-coin finance-tile-coin"></i>
@@ -255,7 +255,7 @@ $format = static fn (int $cents): string => money_html($cents, $currency);
         </a>
     </div>
 
-    <div class="col-12 col-md-6 col-xl-3">
+    <div class="col-12 col-md-6 col-xl">
         <a class="finance-tile" href="/inversion">
             <span class="finance-tile-icon finance-tile-investment" aria-hidden="true">
                 <i class="bi bi-graph-up-arrow finance-tile-glyph"></i>
@@ -272,7 +272,7 @@ $format = static fn (int $cents): string => money_html($cents, $currency);
         </a>
     </div>
 
-    <div class="col-12 col-md-6 col-xl-3">
+    <div class="col-12 col-md-6 col-xl">
         <a class="finance-tile" href="/donacion">
             <span class="finance-tile-icon finance-tile-donation" aria-hidden="true">
                 <i class="bi bi-heart-fill finance-tile-glyph"></i>
@@ -301,7 +301,70 @@ $format = static fn (int $cents): string => money_html($cents, $currency);
         </a>
     </div>
 
-    <div class="col-12 col-md-6 col-xl-3">
+    <?php if (!empty($finance['mejora']['active'])): ?>
+        <?php $mejoraSummary = $finance['mejora']; ?>
+        <div class="col-12 col-md-6 col-xl">
+            <a class="finance-tile" href="/mejora">
+                <span class="finance-tile-icon finance-tile-improvement" aria-hidden="true">
+                    <i class="bi bi-stars finance-tile-glyph"></i>
+                    <i class="bi bi-lightbulb finance-tile-sparkle"></i>
+                </span>
+                <span class="finance-tile-body">
+                    <span class="finance-tile-label"><?= e(__('mejora.title')) ?></span>
+                    <span class="finance-tile-amount">
+                        <?= money_html((int) ($mejoraSummary['available_centavos'] ?? 0), $currency) ?>
+                    </span>
+                    <?php if ((int) ($mejoraSummary['assigned_centavos'] ?? 0) > 0): ?>
+                        <span class="finance-progress" aria-hidden="true">
+                            <span style="width: <?= (int) ($mejoraSummary['progress'] ?? 0) ?>%"></span>
+                        </span>
+                        <span class="small text-secondary">
+                            <?= e(__('mejora.card.used', [
+                                ':used' => format_money((int) ($mejoraSummary['spent_centavos'] ?? 0), $currency),
+                                ':assigned' => format_money((int) ($mejoraSummary['assigned_centavos'] ?? 0), $currency),
+                            ])) ?>
+                        </span>
+                    <?php else: ?>
+                        <span class="small text-secondary"><?= e(__('mejora.card.no_budget')) ?></span>
+                    <?php endif; ?>
+                </span>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </div>
+    <?php endif; ?>
+
+    <?php if (!empty($finance['sharing']['active'])): ?>
+        <?php $sharingSummary = $finance['sharing']; ?>
+        <div class="col-12 col-md-6 col-xl">
+            <a class="finance-tile" href="/compartir">
+                <span class="finance-tile-icon finance-tile-sharing" aria-hidden="true">
+                    <i class="bi bi-people-fill finance-tile-glyph"></i>
+                    <i class="bi bi-gift-fill finance-tile-sparkle"></i>
+                </span>
+                <span class="finance-tile-body">
+                    <span class="finance-tile-label"><?= e(__('nav.compartir')) ?></span>
+                    <span class="finance-tile-amount">
+                        <?= money_html((int) ($sharingSummary['period_centavos'] ?? 0), $currency) ?>
+                    </span>
+                    <?php if ((int) ($sharingSummary['assigned_centavos'] ?? 0) > 0): ?>
+                        <span class="finance-progress" aria-hidden="true">
+                            <span style="width: <?= (int) ($sharingSummary['progress'] ?? 0) ?>%"></span>
+                        </span>
+                        <span class="small text-secondary">
+                            <?= e(__('sharing.summary.progress', [
+                                ':percent' => (string) (int) ($sharingSummary['progress'] ?? 0),
+                            ])) ?>
+                        </span>
+                    <?php else: ?>
+                        <span class="small text-secondary"><?= e(__('mejora.card.no_budget')) ?></span>
+                    <?php endif; ?>
+                </span>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </div>
+    <?php endif; ?>
+
+    <div class="col-12 col-md-6 col-xl">
         <?php $debtSummary = $finance['debt'] ?? []; ?>
         <a class="finance-tile" href="/deudas">
             <span class="finance-tile-icon finance-tile-debt<?= (int) ($debtSummary['active'] ?? 0) === 0 ? ' is-free' : '' ?>" aria-hidden="true">

@@ -8,7 +8,7 @@ return [
     'remove' => 'Remove cover',
     'remove_confirm' => 'Remove the cover from this card?',
     'alt' => 'Cover for :name',
-    'hint' => 'JPG, PNG, WebP or GIF image; cropped to 200 × 200 px.',
+    'hint' => 'JPG, PNG, WebP or GIF image; cropped to the center in a square.',
     'flash' => [
         'saved' => 'Cover updated.',
         'removed' => 'Cover removed.',

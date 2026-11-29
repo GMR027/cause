@@ -68,6 +68,35 @@ final class FinanceSupportService
     }
 
     /**
+     * Categorías del método activo de un tipo, solo las que tienen porcentaje > 0.
+     *
+     * @param array<string, mixed> $user
+     * @return list<array<string, mixed>>
+     */
+    public function activeCategoriesByType(array $user, string $type): array
+    {
+        $data = $this->activeData($user);
+
+        if ($data === null) {
+            return [];
+        }
+
+        $result = [];
+
+        foreach ($data['method']['categorias'] as $category) {
+            $name = (string) ($category['nombre'] ?? '');
+            $percent = (float) ($data['percentages'][$name] ?? 0);
+
+            if ((string) ($category['tipo'] ?? '') === $type && $percent > 0.001) {
+                $category['porcentaje'] = $percent;
+                $result[] = $category;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
      * @param array<string, mixed> $user
      * @return list<string>
      */

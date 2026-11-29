@@ -12,8 +12,15 @@
         const kicker = form.closest('.offcanvas')?.querySelector('[data-card-form-kicker]');
         const submit = form.querySelector('[data-card-submit]');
         const currency = document.getElementById('currency-moneda');
-        const createOnly = form.querySelectorAll('[data-card-create-only]');
         const editOnly = form.querySelectorAll('[data-card-edit-only]');
+        const colorPicker = form.querySelector('[data-card-color-picker]');
+        const colorCustom = form.querySelector('[data-card-color-custom]');
+        const colorButtons = Array.from(form.querySelectorAll('[data-card-color-option]'));
+        const coverCurrent = form.querySelector('[data-card-cover-current]');
+        const coverPreview = form.querySelector('[data-card-cover-preview]');
+        const coverRemove = form.querySelector('[data-card-cover-remove]');
+        const coverInput = form.querySelector('[data-card-cover-input]');
+        let coverObjectUrl = null;
 
         const setValue = (field, value) => {
             if (field) {
@@ -22,6 +29,56 @@
         };
 
         const field = (name) => form.querySelector(`[data-card-field="${name}"]`);
+        const colorField = field('color_plastico');
+
+        const syncColor = (value) => {
+            const color = /^#[0-9a-f]{6}$/i.test(value || '') ? value.toLowerCase() : '';
+
+            if (colorField) {
+                colorField.value = color;
+            }
+
+            colorButtons.forEach((button) => {
+                const selected = (button.dataset.cardColor || '').toLowerCase() === color;
+                button.classList.toggle('is-selected', selected);
+                button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+            });
+
+            if (colorPicker) {
+                if (color !== '') {
+                    colorPicker.value = color;
+                }
+
+                const isCustom = color !== '' && !colorButtons.some(
+                    (button) => (button.dataset.cardColor || '').toLowerCase() === color
+                );
+                colorCustom?.classList.toggle('is-selected', isCustom);
+            }
+        };
+
+        const setCover = (url) => {
+            if (coverObjectUrl !== null) {
+                URL.revokeObjectURL(coverObjectUrl);
+                coverObjectUrl = null;
+            }
+
+            if (!coverCurrent || !coverPreview) {
+                return;
+            }
+
+            const hasCover = typeof url === 'string' && url !== '';
+            coverCurrent.hidden = !hasCover;
+
+            if (hasCover) {
+                coverPreview.src = url;
+            } else {
+                coverPreview.removeAttribute('src');
+            }
+
+            if (coverRemove) {
+                coverRemove.checked = false;
+            }
+        };
 
         const setMode = (editing) => {
             form.setAttribute('action', editing ? '/tarjetas/actualizar' : '/tarjetas');
@@ -38,13 +95,6 @@
                 submit.textContent = editing ? t('common.actions.save') : t('cards.create');
             }
 
-            createOnly.forEach((block) => {
-                block.hidden = editing;
-                block.querySelectorAll('input, select').forEach((input) => {
-                    input.disabled = editing;
-                });
-            });
-
             editOnly.forEach((block) => {
                 block.hidden = !editing;
             });
@@ -53,8 +103,41 @@
         const reset = () => {
             form.reset();
             setValue(idInput, '');
+            syncColor('');
+            setCover(null);
+
+            if (coverInput) {
+                coverInput.value = '';
+            }
+
             setMode(false);
         };
+
+        colorButtons.forEach((button) => {
+            button.addEventListener('click', () => syncColor(button.dataset.cardColor || ''));
+        });
+
+        colorPicker?.addEventListener('input', () => syncColor(colorPicker.value));
+
+        coverInput?.addEventListener('change', () => {
+            const file = coverInput.files && coverInput.files[0];
+
+            if (!file || !/^image\//.test(file.type) || !coverCurrent || !coverPreview) {
+                return;
+            }
+
+            if (coverObjectUrl !== null) {
+                URL.revokeObjectURL(coverObjectUrl);
+            }
+
+            coverObjectUrl = URL.createObjectURL(file);
+            coverCurrent.hidden = false;
+            coverPreview.src = coverObjectUrl;
+
+            if (coverRemove) {
+                coverRemove.checked = false;
+            }
+        });
 
         document.querySelectorAll('[data-card-reset]').forEach((button) => {
             button.addEventListener('click', reset);
@@ -76,10 +159,15 @@
                 setValue(field('dia_pago'), button.dataset.payment);
                 setValue(field('notas'), button.dataset.notes);
                 setValue(currency, button.dataset.currency);
+                setValue(field('saldo_actual'), button.dataset.balance);
+                syncColor(button.dataset.color || '');
+                setCover(button.dataset.coverUrl || '');
                 setMode(true);
             });
         });
 
+        syncColor('');
+        setCover(null);
         setMode(false);
     }
 

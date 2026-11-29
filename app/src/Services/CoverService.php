@@ -17,6 +17,7 @@ use RuntimeException;
 final class CoverService
 {
     public const SIZE = 200;
+    public const SIZE_PLASTIC = 800;
     private const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
     // GD usa ~5 bytes por píxel y memory_limit es 256M en la imagen.
     private const MAX_PIXELS = 25_000_000;
@@ -29,6 +30,7 @@ final class CoverService
         'meta' => ['table' => 'metas_ahorro', 'return' => '/ahorro'],
         'bolsa' => ['table' => 'cuentas_ahorro', 'return' => '/ahorro'],
         'deuda' => ['table' => 'deudas', 'return' => '/deudas'],
+        'tarjeta' => ['table' => 'deudas', 'return' => '/tarjetas'],
         'posicion' => ['table' => 'inversiones_posiciones', 'return' => '/inversion'],
     ];
 
@@ -63,7 +65,7 @@ final class CoverService
             throw new RuntimeException('covers.errors.not_found');
         }
 
-        $relative = $this->store($file, $userId);
+        $relative = $this->store($file, $userId, $target === 'tarjeta' ? self::SIZE_PLASTIC : self::SIZE);
         $this->repo->setPath($table, $id, $userId, $relative);
         $this->deleteFile($current);
     }
@@ -119,7 +121,7 @@ final class CoverService
     /**
      * @param array{name?: string, type?: string, tmp_name?: string, error?: int, size?: int} $file
      */
-    private function store(array $file, int $userId): string
+    private function store(array $file, int $userId, int $size = self::SIZE): string
     {
         $error = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
 
@@ -202,10 +204,10 @@ final class CoverService
         $side = min($width, $height);
         $srcX = (int) floor(($width - $side) / 2);
         $srcY = (int) floor(($height - $side) / 2);
-        $canvas = imagecreatetruecolor(self::SIZE, self::SIZE);
+        $canvas = imagecreatetruecolor($size, $size);
         $white = imagecolorallocate($canvas, 255, 255, 255);
         imagefill($canvas, 0, 0, $white);
-        imagecopyresampled($canvas, $image, 0, 0, $srcX, $srcY, self::SIZE, self::SIZE, $side, $side);
+        imagecopyresampled($canvas, $image, 0, 0, $srcX, $srcY, $size, $size, $side, $side);
         imagedestroy($image);
 
         $directory = self::userDirectory($userId);

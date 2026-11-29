@@ -20,6 +20,7 @@ return [
     'deseos' => 'Wish list',
     'inversion' => 'Investing',
     'donacion' => 'Giving',
+    'mejora' => 'Improvement',
     'compartir' => 'Sharing',
     'calendario' => 'Calendar',
     'resumen' => 'Monthly summary',

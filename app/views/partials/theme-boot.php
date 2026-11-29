@@ -8,6 +8,13 @@
 $theme = $theme ?? [];
 $themeColor = (string) ($theme['color'] ?? '#157f6b');
 $doodles = (array) config('doodles', []);
+$allDoodles = !empty($allDoodles);
+
+if (!$allDoodles) {
+    $texture = (string) ($theme['textura'] ?? '');
+    $usesTexture = in_array((string) ($theme['fondo'] ?? ''), ['textura', 'radial_textura'], true);
+    $doodles = $usesTexture && isset($doodles[$texture]) ? [$texture => $doodles[$texture]] : [];
+}
 ?>
 <meta name="theme-color" content="<?= e($themeColor) ?>">
 <script>

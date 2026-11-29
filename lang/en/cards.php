@@ -12,7 +12,7 @@ return [
     'pay' => 'Add payment',
     'archive' => 'Archive card',
     'confirm_archive' => 'Archive this card? It will disappear from selectors and its active recurring charges will be deactivated. History is kept.',
-    'confirm_delete' => 'Delete this card? Only allowed when it has no balance or charge/payment history.',
+    'confirm_delete' => 'Delete card :name? Its :amount balance will be removed from your debts. Expenses paid with it stay in your history without the card, payments recorded for it will be deleted and its recurring charges will be deactivated.',
     'summary' => [
         'balance' => 'Current balance',
         'limit' => 'Total limit',
@@ -30,6 +30,15 @@ return [
         'limit' => 'Credit limit',
         'balance' => 'Current balance',
         'balance_hint' => 'If it already has a balance, enter it here',
+        'balance_edit_hint' => 'Adjusting it does not create an expense or payment; recorded movements do not change.',
+        'color' => 'Card color',
+        'color_default' => 'Default',
+        'color_custom' => 'Custom color',
+        'color_option' => 'Color :color',
+        'color_hint' => 'Used when the card has no image.',
+        'image' => 'Card image',
+        'image_remove' => 'Remove image',
+        'image_hint' => 'JPG, PNG, WebP or GIF; cropped to the center (8 MB max).',
         'rate' => 'Annual interest rate',
         'gat' => 'Annual GAT',
         'minimum' => 'Minimum payment',
@@ -44,7 +53,7 @@ return [
         'day_value' => 'Day :day of each month',
     ],
     'form' => [
-        'edit_hint' => 'Balance is not edited here: it changes with the expenses you record and the card payments.',
+        'edit_hint' => 'You can adjust the balance, color and image. Recorded expenses and payments are not changed.',
     ],
     'card' => [
         'used' => ':percent% used',
@@ -104,9 +113,9 @@ return [
     ],
     'maintenance' => [
         'title' => 'Maintenance',
-        'hint' => 'Archive a card with no balance to keep its history, or delete it if it was a mistake and has no charges.',
+        'hint' => 'Archive a card to hide it while keeping its history, or delete it if you will no longer use it.',
         'archive_hint' => 'Pay the current balance before archiving the card.',
-        'delete_hint' => 'Only a card with no balance, charges or payments can be deleted.',
+        'delete_hint' => 'Deleting removes the card and its balance from your debts. Expenses stay in your history without the card and the card payments are deleted.',
     ],
     'payment' => [
         'title' => 'Card payment',
@@ -141,6 +150,7 @@ return [
         'day' => 'The day must be a number between 1 and 31.',
         'date' => 'The date is not valid.',
         'currency_locked' => 'You cannot change the currency of a card with balance or history.',
+        'color' => 'The color must be a hex value such as #157F6B.',
         'balance' => 'Pay the card balance before archiving it.',
         'balance_delete' => 'You cannot delete a card with an outstanding balance.',
         'has_history' => 'You cannot delete a card with charges or payments. Archive it to keep the history.',

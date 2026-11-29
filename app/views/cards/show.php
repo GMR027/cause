@@ -11,7 +11,6 @@ $savingsBags = $savings_bags ?? [];
 $scope = (string) ($scope ?? 'periodo');
 $period = $period ?? [];
 $canArchive = (bool) ($can_archive ?? false);
-$canDelete = (bool) ($can_delete ?? false);
 $cardId = (int) ($card['id'] ?? 0);
 $cardCurrency = (string) ($card['moneda'] ?? ($currentUser['moneda_activa'] ?? 'MXN'));
 $archived = !empty($card['archivada']);
@@ -64,6 +63,9 @@ $defaultOrigin = $categories !== [] ? 'ingreso' : ($savingsBags !== [] ? 'ahorro
                 data-payment="<?= e((string) ($card['dia_pago'] ?? '')) ?>"
                 data-notes="<?= e((string) ($card['notas'] ?? '')) ?>"
                 data-currency="<?= e($cardCurrency) ?>"
+                data-balance="<?= e($rawMoney((int) ($card['saldo_centavos'] ?? 0))) ?>"
+                data-color="<?= e((string) ($card['plastico_color'] ?? '')) ?>"
+                data-cover-url="<?= e((string) ($card['plastico_imagen_url'] ?? '')) ?>"
                 data-bs-toggle="offcanvas" data-bs-target="#cardForm">
             <i class="bi bi-pencil me-1" aria-hidden="true"></i><?= e(__('common.actions.edit')) ?>
         </button>
@@ -77,20 +79,7 @@ $defaultOrigin = $categories !== [] ? 'ingreso' : ($savingsBags !== [] ? 'ahorro
 
 <div class="row g-3 mb-4">
     <div class="col-12 col-xl-5">
-        <div class="credit-card-visual">
-            <div class="credit-card-visual-top">
-                <span class="credit-card-bank"><?= e((string) (($card['banco'] ?? '') ?: __('cards.fields.credit_card'))) ?></span>
-                <span class="credit-card-brand"><?= e((string) ($card['marca'] ?? '')) ?></span>
-            </div>
-            <div class="credit-card-visual-number">
-                <i class="bi bi-credit-card-2-front" aria-hidden="true"></i>
-                <span>•••• •••• •••• <?= e((string) ($card['ultimos4'] ?? '••••')) ?></span>
-            </div>
-            <div class="credit-card-visual-bottom">
-                <span><?= e((string) ($card['titular'] ?? '')) ?></span>
-                <span><?= e($cardCurrency) ?></span>
-            </div>
-        </div>
+        <?= partial('cards/_plastic', ['card' => $card]) ?>
     </div>
     <div class="col-12 col-xl-7">
         <div class="row g-3 h-100">
@@ -372,10 +361,13 @@ $defaultOrigin = $categories !== [] ? 'ingreso' : ($savingsBags !== [] ? 'ahorro
             </form>
         <?php endif; ?>
         <form method="post" action="/tarjetas/eliminar" class="m-0"
-              data-confirm="<?= e(__('cards.confirm_delete')) ?>" data-confirm-danger>
+              data-confirm="<?= e(__('cards.confirm_delete', [
+                  ':name' => (string) ($card['nombre'] ?? ''),
+                  ':amount' => format_money((int) ($card['saldo_centavos'] ?? 0), $cardCurrency),
+              ])) ?>" data-confirm-danger>
             <?= csrf_field() ?>
             <input type="hidden" name="id" value="<?= $cardId ?>">
-            <button type="submit" class="btn btn-outline-danger" <?= $canDelete ? '' : 'disabled' ?>>
+            <button type="submit" class="btn btn-outline-danger">
                 <?= e(__('common.actions.delete')) ?>
             </button>
         </form>
@@ -383,9 +375,7 @@ $defaultOrigin = $categories !== [] ? 'ingreso' : ($savingsBags !== [] ? 'ahorro
     <?php if (!$canArchive): ?>
         <p class="small text-secondary mt-2 mb-0"><?= e(__('cards.maintenance.archive_hint')) ?></p>
     <?php endif; ?>
-    <?php if (!$canDelete): ?>
-        <p class="small text-secondary mt-1 mb-0"><?= e(__('cards.maintenance.delete_hint')) ?></p>
-    <?php endif; ?>
+    <p class="small text-secondary mt-1 mb-0"><?= e(__('cards.maintenance.delete_hint')) ?></p>
 </div>
 
 <?= partial('cards/_form') ?>

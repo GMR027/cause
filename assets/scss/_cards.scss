@@ -58,19 +58,26 @@
     text-transform: uppercase;
 }
 
-.credit-card-visual {
+.credit-card-visual,
+.credit-card-mini {
+    --plastic-default:
+        radial-gradient(circle at 15% 15%, rgba(255, 255, 255, .22), transparent 34%),
+        linear-gradient(135deg, #0f5f53 0%, #157f6b 48%, #0c4b42 100%);
     position: relative;
+    overflow: hidden;
+    background-image: var(--plastic-bg, var(--plastic-default));
+    background-position: center;
+    background-size: cover;
+    color: var(--plastic-ink, #fff);
+}
+
+.credit-card-visual {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     min-height: 14rem;
     padding: 1.4rem;
-    overflow: hidden;
     border-radius: 1.2rem;
-    background:
-        radial-gradient(circle at 15% 15%, rgba(255, 255, 255, .22), transparent 34%),
-        linear-gradient(135deg, #0f5f53 0%, #157f6b 48%, #0c4b42 100%);
-    color: #fff;
     box-shadow: 0 1.1rem 2rem rgba(12, 75, 66, .24);
 
     &::after {
@@ -98,7 +105,8 @@
 .credit-card-visual .credit-card-bank,
 .credit-card-visual .credit-card-brand,
 .credit-card-visual-bottom {
-    color: rgba(255, 255, 255, .86);
+    color: inherit;
+    opacity: .86;
 }
 
 .credit-card-visual-number {
@@ -116,6 +124,132 @@
 .credit-card-visual-number i {
     font-size: 1.5rem;
     opacity: .9;
+}
+
+.credit-card-visual.has-image,
+.credit-card-mini.has-image {
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .38);
+}
+
+// Versión compacta para el listado.
+.credit-card-mini {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 7.6rem;
+    padding: .9rem 1rem;
+    border-radius: .95rem;
+    box-shadow: 0 .55rem 1.1rem rgba(12, 75, 66, .18);
+}
+
+.credit-card-mini-top,
+.credit-card-mini-bottom {
+    display: flex;
+    justify-content: space-between;
+    gap: .75rem;
+    align-items: center;
+}
+
+.credit-card-mini .credit-card-bank,
+.credit-card-mini .credit-card-brand,
+.credit-card-mini-bottom {
+    color: inherit;
+    opacity: .86;
+}
+
+.credit-card-mini .credit-card-bank {
+    font-size: .68rem;
+}
+
+.credit-card-mini-name {
+    font-size: .98rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.credit-card-mini .credit-card-number {
+    margin-top: 0;
+    color: inherit;
+    font-size: .76rem;
+    opacity: .9;
+}
+
+.credit-card-mini-bottom > span:last-child {
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .06em;
+}
+
+// Colores del formulario.
+.card-color-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+.card-color-swatch {
+    position: relative;
+    width: 2.15rem;
+    height: 2.15rem;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    background: var(--swatch-color, transparent);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .16);
+    cursor: pointer;
+
+    &.is-default {
+        background:
+            radial-gradient(circle at 30% 25%, rgba(255, 255, 255, .45), transparent 38%),
+            linear-gradient(135deg, #0f5f53 0%, #157f6b 48%, #0c4b42 100%);
+    }
+
+    &.is-selected,
+    &:focus-visible {
+        outline: 2px solid var(--bs-body-color);
+        outline-offset: 2px;
+    }
+}
+
+.card-color-custom {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.55rem;
+    height: 2.55rem;
+    border: 1px dashed var(--cauce-border);
+    border-radius: 50%;
+    cursor: pointer;
+
+    &.is-selected {
+        outline: 2px solid var(--bs-body-color);
+        outline-offset: 2px;
+    }
+
+    .form-control-color {
+        width: 1.9rem;
+        height: 1.9rem;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+    }
+}
+
+.card-image-field {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    margin-bottom: .55rem;
+}
+
+.card-image-preview {
+    width: 6.5rem;
+    height: 4.1rem;
+    border-radius: .6rem;
+    object-fit: cover;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .16);
 }
 
 .card-breakdown-list {
@@ -142,10 +276,14 @@
 }
 
 [data-bs-theme="dark"] {
-    .credit-card-visual {
-        background:
+    .credit-card-visual,
+    .credit-card-mini {
+        --plastic-default:
             radial-gradient(circle at 15% 15%, rgba(255, 255, 255, .12), transparent 34%),
             linear-gradient(135deg, #0b3f38 0%, #116455 48%, #082f2a 100%);
+    }
+
+    .credit-card-visual {
         box-shadow: 0 1.1rem 2rem rgba(0, 0, 0, .4);
     }
 }

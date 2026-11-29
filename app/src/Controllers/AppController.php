@@ -102,7 +102,7 @@ final class AppController
         // donaciones y Compartir del período.
         $availableTotal = $gastoService->disponibleTotal($availableMap);
         $methodStatus = $this->methodStatus($availableMap);
-        $finance = (new FinanceSummaryService())->forUser($user);
+        $finance = (new FinanceSummaryService())->forUser($user, $availableMap);
         $progress = (new GamificationService())->homeCard($user);
         $projection = (new ProjectionService())->forUser($user);
         $score = (new ScoreService())->panel($user);

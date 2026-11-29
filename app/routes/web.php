@@ -31,6 +31,7 @@ use Cauce\Controllers\LanguageController;
 use Cauce\Controllers\LegalController;
 use Cauce\Controllers\LessonController;
 use Cauce\Controllers\LockController;
+use Cauce\Controllers\MejoraController;
 use Cauce\Controllers\MoveController;
 use Cauce\Controllers\MovementController;
 use Cauce\Controllers\NotificationController;
@@ -95,6 +96,7 @@ $router->get('/recuperar/contacto', [RecoveryController::class, 'contact']);
 $router->get('/recuperar/restablecer', [RecoveryController::class, 'showReset']);
 $router->post('/recuperar/restablecer', [RecoveryController::class, 'reset']);
 $router->get('/idioma', [LanguageController::class, 'switch']);
+$router->get('/idioma/js', [LanguageController::class, 'js']);
 $router->get('/api/app/version', [ApiController::class, 'appVersion']);
 $router->get('/app/android/version.json', [AndroidAppController::class, 'version']);
 $router->get('/.well-known/assetlinks.json', [AndroidAppController::class, 'assetLinks']);
@@ -267,6 +269,7 @@ $router->group('', static function (Router $routes): void {
 // App autenticada (exige onboarding completado)
 $router->group('', static function (Router $routes): void {
     $routes->get('/inicio', [AppController::class, 'inicio']);
+    $routes->get('/mejora', [MejoraController::class, 'index']);
     $routes->get('/aportar', [ContributeController::class, 'index']);
     $routes->get('/movimientos', [MovementController::class, 'index']);
     $routes->get('/reportes', [ReportController::class, 'index']);

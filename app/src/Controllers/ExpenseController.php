@@ -309,6 +309,11 @@ final class ExpenseController
         $service = $this->service;
         $categories = $service->categoriasGasto($user);
         $available = $service->disponiblePorParte($user);
+        $preselectedPart = $gasto === null ? trim((string) input('parte', '')) : '';
+
+        if ($preselectedPart !== '' && !in_array($preselectedPart, array_column($categories, 'nombre'), true)) {
+            $preselectedPart = '';
+        }
 
         if ($gasto !== null) {
             $part = (string) $gasto['parte_metodo'];
@@ -347,6 +352,7 @@ final class ExpenseController
             'mode' => $gasto === null ? 'create' : 'edit',
             'gasto' => $gasto,
             'categories' => $categories,
+            'preselectedPart' => $preselectedPart,
             'period' => $service->periodoActual($user),
             'available' => $available,
             'subcategories' => (new SubcategoriaRepository())->allForUser((int) $user['id']),

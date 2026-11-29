@@ -18,7 +18,8 @@ $errors = $errors ?? [];
 $defaultMedium = $defaultMedium ?? null;
 $currency = (string) ($currentUser['moneda_activa'] ?? 'MXN');
 
-$partDefault = (string) ($gasto['parte_metodo'] ?? ($categories[0]['nombre'] ?? ''));
+$preselectedPart = (string) ($preselectedPart ?? '');
+$partDefault = (string) ($gasto['parte_metodo'] ?? ($preselectedPart !== '' ? $preselectedPart : ($categories[0]['nombre'] ?? '')));
 $amountValue = $gasto !== null ? number_format((int) $gasto['monto_centavos'] / 100, 2, '.', '') : '';
 $sharedTotal = $gasto['monto_total_compartido_centavos'] ?? null;
 $timezone = new DateTimeZone((string) ($currentUser['zona_horaria'] ?? config('app.timezone', 'UTC')));

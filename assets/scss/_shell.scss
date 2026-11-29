@@ -169,8 +169,29 @@ body.onboarding-shell {
     min-height: 100dvh;
 }
 
+// En WebView de Android el fondo fijo repinta la pantalla completa al tocar.
+// Solo se fija en escritorio; en móvil se desplaza con el contenido.
 body {
-    background-attachment: fixed;
+    background-attachment: scroll;
+}
+
+@media (min-width: 992px) {
+    body {
+        background-attachment: fixed;
+    }
+}
+
+button,
+a,
+label[for],
+input,
+select,
+textarea,
+.btn,
+.icon-btn,
+.app-dock-link,
+.nav-link {
+    touch-action: manipulation;
 }
 
 .skip-link {

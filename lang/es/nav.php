@@ -20,6 +20,7 @@ return [
     'deseos' => 'Lista de deseos',
     'inversion' => 'Inversión',
     'donacion' => 'Donación',
+    'mejora' => 'Mejora',
     'compartir' => 'Compartir',
     'calendario' => 'Calendario',
     'resumen' => 'Resumen mensual',

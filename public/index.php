@@ -110,7 +110,6 @@ View::share([
     'currentUser' => $currentUser,
     'lang' => $lang,
     'locale' => \Cauce\Helpers\Locale::locale($lang),
-    'jsI18n' => I18n::jsPayload(),
     'theme' => $theme,
     'unreadNotifications' => $unreadNotifications,
 ]);

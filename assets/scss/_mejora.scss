@@ -1,0 +1,70 @@
+// Cauce · sección Mejora (aprendizaje, salud y desarrollo personal).
+
+.mejora-grid {
+    display: grid;
+    gap: .9rem;
+    grid-template-columns: 1fr;
+
+    @media (min-width: 768px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    @media (min-width: 1400px) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.mejora-category {
+    display: flex;
+    flex-direction: column;
+    gap: .4rem;
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid var(--cauce-border);
+    border-radius: 1rem;
+    background: var(--cauce-surface);
+}
+
+.mejora-category-name {
+    font-weight: 700;
+}
+
+.mejora-category-amounts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .45rem;
+    margin: 0;
+
+    > div {
+        min-width: 0;
+    }
+
+    dt {
+        color: var(--bs-secondary-color);
+        font-size: .7rem;
+        font-weight: 500;
+        line-height: 1.2;
+    }
+
+    dd {
+        margin: .1rem 0 0;
+        font-size: .85rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.2;
+    }
+}
+
+.mejora-category .finance-progress span.is-over {
+    background-color: var(--bs-danger);
+}
+
+.finance-card-danger {
+    border-color: rgba(var(--bs-danger-rgb), .35);
+    background: rgba(var(--bs-danger-rgb), .08);
+
+    .finance-card-label,
+    .finance-card-value {
+        color: var(--bs-danger-text-emphasis);
+    }
+}
