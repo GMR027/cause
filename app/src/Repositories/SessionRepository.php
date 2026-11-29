@@ -41,6 +41,34 @@ final class SessionRepository
         return is_array($session) ? $session : null;
     }
 
+    /**
+     * Sesión y usuario en una sola consulta.
+     *
+     * Devuelve las columnas del usuario y, con alias, las de la sesión:
+     * session_id, session_user_id, last_activity y session_created_at.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findWithUser(string $id): ?array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT
+                s.id AS session_id,
+                s.user_id AS session_user_id,
+                s.last_activity,
+                s.created_at AS session_created_at,
+                u.*
+             FROM sesiones s
+             JOIN users u ON u.id = s.user_id
+             WHERE s.id = ?
+             LIMIT 1'
+        );
+        $stmt->execute([$id]);
+        $row = $stmt->fetch();
+
+        return is_array($row) ? $row : null;
+    }
+
     public function delete(string $id): void
     {
         $stmt = $this->db->prepare('DELETE FROM sesiones WHERE id = ?');

@@ -11,6 +11,9 @@ final class IngresoRepository
 {
     private PDO $db;
 
+    /** @var array<string, int> */
+    private static array $sumCache = [];
+
     public function __construct(?PDO $db = null)
     {
         $this->db = $db ?? Database::connection();
@@ -25,6 +28,8 @@ final class IngresoRepository
      */
     public function create(array $data): int
     {
+        self::$sumCache = [];
+
         $stmt = $this->db->prepare(
             'INSERT INTO ingresos
                 (user_id, metodo_id, periodo_inicio, periodo_fin, monto_centavos, monto_principal_centavos, moneda,
@@ -63,6 +68,8 @@ final class IngresoRepository
 
     public function updateMetodo(int $id, int $userId, int $metodoId): void
     {
+        self::$sumCache = [];
+
         $stmt = $this->db->prepare(
             'UPDATE ingresos SET metodo_id = ?, updated_at = NOW() WHERE id = ? AND user_id = ?'
         );
@@ -71,6 +78,8 @@ final class IngresoRepository
 
     public function updateMonto(int $id, int $userId, int $amount, int $principalAmount, string $currency): void
     {
+        self::$sumCache = [];
+
         $stmt = $this->db->prepare(
             'UPDATE ingresos SET monto_centavos = ?, monto_principal_centavos = ?, moneda = ?, updated_at = NOW()
              WHERE id = ? AND user_id = ?'
@@ -83,6 +92,8 @@ final class IngresoRepository
      */
     public function delete(int $id, int $userId): void
     {
+        self::$sumCache = [];
+
         $stmt = $this->db->prepare('DELETE FROM ingresos WHERE id = ? AND user_id = ?');
         $stmt->execute([$id, $userId]);
     }
@@ -149,6 +160,12 @@ final class IngresoRepository
 
     public function sumForPeriod(int $userId, string $periodoInicio, string $periodoFin): int
     {
+        $key = $userId . '|' . $periodoInicio . '|' . $periodoFin;
+
+        if (isset(self::$sumCache[$key])) {
+            return self::$sumCache[$key];
+        }
+
         $stmt = $this->db->prepare(
             'SELECT COALESCE(SUM(monto_principal_centavos), 0)
              FROM ingresos
@@ -156,6 +173,6 @@ final class IngresoRepository
         );
         $stmt->execute([$userId, $periodoInicio, $periodoFin]);
 
-        return (int) $stmt->fetchColumn();
+        return self::$sumCache[$key] = (int) $stmt->fetchColumn();
     }
 }

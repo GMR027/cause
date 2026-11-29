@@ -34,6 +34,7 @@ $isAdmin = $currentUser !== null && ($currentUser['rol'] ?? 'user') === 'admin';
     <link rel="apple-touch-icon" sizes="180x180" href="<?= asset_versioned('img/apple-touch-icon.png') ?>">
     <link rel="stylesheet" href="<?= asset_versioned('icons/bootstrap-icons.min.css') ?>">
     <link rel="stylesheet" href="<?= asset_versioned('css/app.min.css') ?>">
+    <?= partial('partials/speculation-rules') ?>
 </head>
 <body class="app-shell"<?= \Cauce\Services\AuthService::check() ? ' data-idle-lock="' . max(1, (int) config('security.pin.unlock_minutes', 15)) . '"' : '' ?>>
     <a class="skip-link" href="#app-main"><?= e(__('nav.skip')) ?></a>

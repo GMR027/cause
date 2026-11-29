@@ -12,9 +12,17 @@ final class SavingsRepository
 {
     private PDO $db;
 
+    /** @var array<string, int|array<string, array<string, int>>> */
+    private static array $sumCache = [];
+
     public function __construct(?PDO $db = null)
     {
         $this->db = $db ?? Database::connection();
+    }
+
+    private static function clearSumCache(): void
+    {
+        self::$sumCache = [];
     }
 
     /**
@@ -204,6 +212,8 @@ final class SavingsRepository
         string $date,
         ?string $note
     ): int {
+        self::clearSumCache();
+
         $stmt = $this->db->prepare(
             'INSERT INTO transferencias_ahorro
                 (user_id, cuenta_origen_id, cuenta_destino_id, meta_id, motivo, monto_centavos,
@@ -347,6 +357,12 @@ final class SavingsRepository
         ?string $fin = null,
         int $excludeId = 0
     ): int {
+        $key = 'c|' . $userId . '|' . ($metaId ?? 'null') . '|' . ($inicio ?? '') . '|' . ($fin ?? '') . '|' . $excludeId;
+
+        if (isset(self::$sumCache[$key])) {
+            return (int) self::$sumCache[$key];
+        }
+
         $where = ['user_id = ?'];
         $params = [$userId];
 
@@ -373,7 +389,7 @@ final class SavingsRepository
         );
         $stmt->execute($params);
 
-        return (int) $stmt->fetchColumn();
+        return (int) (self::$sumCache[$key] = (int) $stmt->fetchColumn());
     }
 
     public function sumWithdrawals(
@@ -383,6 +399,12 @@ final class SavingsRepository
         ?string $fin = null,
         int $excludeId = 0
     ): int {
+        $key = 'w|' . $userId . '|' . ($metaId ?? 'null') . '|' . ($inicio ?? '') . '|' . ($fin ?? '') . '|' . $excludeId;
+
+        if (isset(self::$sumCache[$key])) {
+            return (int) self::$sumCache[$key];
+        }
+
         $where = ['user_id = ?'];
         $params = [$userId];
 
@@ -409,21 +431,33 @@ final class SavingsRepository
         );
         $stmt->execute($params);
 
-        return (int) $stmt->fetchColumn();
+        return (int) (self::$sumCache[$key] = (int) $stmt->fetchColumn());
     }
 
     public function sumAllContributions(int $userId): int
     {
+        $key = 'ac|' . $userId;
+
+        if (isset(self::$sumCache[$key])) {
+            return (int) self::$sumCache[$key];
+        }
+
         $stmt = $this->db->prepare(
             'SELECT COALESCE(SUM(monto_principal_centavos), 0) FROM aportaciones_ahorro WHERE user_id = ?'
         );
         $stmt->execute([$userId]);
 
-        return (int) $stmt->fetchColumn();
+        return (int) (self::$sumCache[$key] = (int) $stmt->fetchColumn());
     }
 
     public function sumPeriodContributions(int $userId, string $inicio, string $fin): int
     {
+        $key = 'pc|' . $userId . '|' . $inicio . '|' . $fin;
+
+        if (isset(self::$sumCache[$key])) {
+            return (int) self::$sumCache[$key];
+        }
+
         $stmt = $this->db->prepare(
             'SELECT COALESCE(SUM(monto_principal_centavos), 0) FROM aportaciones_ahorro
              WHERE user_id = ? AND fecha BETWEEN ? AND ?
@@ -431,18 +465,24 @@ final class SavingsRepository
         );
         $stmt->execute([$userId, $inicio, $fin]);
 
-        return (int) $stmt->fetchColumn();
+        return (int) (self::$sumCache[$key] = (int) $stmt->fetchColumn());
     }
 
     public function sumPeriodWithdrawals(int $userId, string $inicio, string $fin): int
     {
+        $key = 'pw|' . $userId . '|' . $inicio . '|' . $fin;
+
+        if (isset(self::$sumCache[$key])) {
+            return (int) self::$sumCache[$key];
+        }
+
         $stmt = $this->db->prepare(
             'SELECT COALESCE(SUM(monto_principal_centavos), 0) FROM retiros_ahorro
              WHERE user_id = ? AND fecha BETWEEN ? AND ? AND es_reasignacion = 0'
         );
         $stmt->execute([$userId, $inicio, $fin]);
 
-        return (int) $stmt->fetchColumn();
+        return (int) (self::$sumCache[$key] = (int) $stmt->fetchColumn());
     }
 
     /**
@@ -484,12 +524,18 @@ final class SavingsRepository
 
     public function sumAllWithdrawals(int $userId): int
     {
+        $key = 'aw|' . $userId;
+
+        if (isset(self::$sumCache[$key])) {
+            return (int) self::$sumCache[$key];
+        }
+
         $stmt = $this->db->prepare(
             'SELECT COALESCE(SUM(monto_principal_centavos), 0) FROM retiros_ahorro WHERE user_id = ?'
         );
         $stmt->execute([$userId]);
 
-        return (int) $stmt->fetchColumn();
+        return (int) (self::$sumCache[$key] = (int) $stmt->fetchColumn());
     }
 
     /**
@@ -559,6 +605,8 @@ final class SavingsRepository
         bool $initial = false,
         bool $reallocation = false
     ): int {
+        self::clearSumCache();
+
         $stmt = $this->db->prepare(
             'INSERT INTO aportaciones_ahorro
                 (user_id, cuenta_id, meta_id, monto_centavos, monto_principal_centavos, moneda,
@@ -585,6 +633,8 @@ final class SavingsRepository
         string $date,
         bool $reallocation = false
     ): int {
+        self::clearSumCache();
+
         $stmt = $this->db->prepare(
             'INSERT INTO retiros_ahorro
                 (user_id, cuenta_id, meta_id, monto_centavos, monto_principal_centavos, moneda,
@@ -626,6 +676,8 @@ final class SavingsRepository
 
     public function updateContribution(int $id, int $userId, int $amount, string $date, bool $initial = false): void
     {
+        self::clearSumCache();
+
         $row = $this->findContribution($id, $userId);
         $currency = (string) ($row['moneda'] ?? 'MXN');
         $stmt = $this->db->prepare(
@@ -648,6 +700,8 @@ final class SavingsRepository
         ?string $text,
         string $date
     ): void {
+        self::clearSumCache();
+
         $row = $this->findWithdrawal($id, $userId);
         $currency = (string) ($row['moneda'] ?? 'MXN');
         $stmt = $this->db->prepare(
@@ -664,6 +718,8 @@ final class SavingsRepository
 
     public function deleteContribution(int $id, int $userId): void
     {
+        self::clearSumCache();
+
         $stmt = $this->db->prepare('DELETE FROM aportaciones_ahorro WHERE id = ? AND user_id = ?');
         $stmt->execute([$id, $userId]);
     }
@@ -680,6 +736,8 @@ final class SavingsRepository
 
     public function deleteWithdrawal(int $id, int $userId): void
     {
+        self::clearSumCache();
+
         $stmt = $this->db->prepare('DELETE FROM retiros_ahorro WHERE id = ? AND user_id = ?');
         $stmt->execute([$id, $userId]);
     }
@@ -689,6 +747,12 @@ final class SavingsRepository
      */
     public function totalsByMeta(int $userId): array
     {
+        $cacheKey = 'tm|' . $userId;
+
+        if (isset(self::$sumCache[$cacheKey])) {
+            return self::$sumCache[$cacheKey];
+        }
+
         $totals = [];
 
         $stmt = $this->db->query(
@@ -713,7 +777,7 @@ final class SavingsRepository
             $totals[$key]['aportado'] = $totals[$key]['aportado'] ?? 0;
         }
 
-        return $totals;
+        return self::$sumCache[$cacheKey] = $totals;
     }
 
     private function principalCents(int $userId, int $amount, string $currency, string $date): ?int

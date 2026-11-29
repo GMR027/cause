@@ -280,6 +280,21 @@ if (!function_exists('current_path')) {
     }
 }
 
+if (!function_exists('request_is_speculative')) {
+    /**
+     * Petición de prefetch/prerender del navegador (Speculation Rules).
+     *
+     * No debe disparar analítica ni trabajos de fondo: el usuario todavía no
+     * navegó a esa página.
+     */
+    function request_is_speculative(): bool
+    {
+        $purpose = strtolower((string) ($_SERVER['HTTP_SEC_PURPOSE'] ?? ''));
+
+        return str_contains($purpose, 'prefetch') || str_contains($purpose, 'prerender');
+    }
+}
+
 if (!function_exists('money_html')) {
     /**
      * Importe enmascarable por el modo discreto.

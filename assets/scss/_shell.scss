@@ -1466,3 +1466,82 @@ $doodle-sizes: (finanzas: 280px, simbolos: 240px, monedas: 260px, cerdito: 260px
         transform: translateX(12px);
     }
 }
+
+// ---------------------------------------------------------------------------
+// Respuesta inmediata a clics, navegación y ventanas
+// ---------------------------------------------------------------------------
+
+// Bootstrap anima las hojas 0.3 s; 0.18 s se siente inmediato sin brincar.
+.offcanvas {
+    --bs-offcanvas-transition: transform .18s ease-out;
+}
+
+.offcanvas.showing,
+.offcanvas.show {
+    will-change: transform;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .app-nav-link,
+    .app-dock-link,
+    .app-sheet-action,
+    .app-fab,
+    .app-avatar,
+    .icon-btn {
+        transition: transform .08s ease, background-color .15s ease, color .15s ease;
+    }
+
+    .app-nav-link:active,
+    .app-dock-link:active,
+    .app-sheet-action:active,
+    .app-avatar:active,
+    .icon-btn:active {
+        transform: scale(.97);
+    }
+
+    .app-fab:active {
+        transform: scale(.94);
+    }
+
+    .btn:active {
+        transform: scale(.98);
+    }
+
+    .btn.is-loading,
+    .app-sheet-action.is-active {
+        transform: scale(.99);
+    }
+
+    html.is-navigating .app-main {
+        opacity: .72;
+        transition: opacity .12s ease;
+    }
+}
+
+.nav-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 2100;
+    width: 0;
+    height: 2px;
+    background: var(--cauce-primary);
+    box-shadow: 0 0 8px var(--cauce-primary-soft);
+    opacity: 0;
+    transition: width .25s ease, opacity .15s ease;
+    pointer-events: none;
+}
+
+.nav-progress.is-active {
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nav-progress {
+        transition: none;
+    }
+
+    html.is-navigating .app-main {
+        opacity: 1;
+    }
+}

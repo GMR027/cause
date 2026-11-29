@@ -14,7 +14,7 @@ final class AnalyticsMiddleware implements MiddlewareInterface
 {
     public function handle(): bool
     {
-        if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'GET') {
+        if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'GET' || request_is_speculative()) {
             return true;
         }
 

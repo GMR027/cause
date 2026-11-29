@@ -258,6 +258,7 @@ final class OnboardingService
                 (int) $method['id'],
                 $porcentajes
             );
+            \Cauce\Services\MethodService::forgetActiveData((int) $user['id']);
         }
 
         (new SubcategoryService())->reconcileParts((int) $user['id'], $method['categorias']);

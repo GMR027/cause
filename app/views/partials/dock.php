@@ -10,7 +10,7 @@ $menuActive = false;
     <?php foreach ($dock as $item): ?>
         <?php $active = Navigation::isActive((string) $item['route'], $currentPath); ?>
         <a class="app-dock-link <?= $active ? 'is-active' : '' ?>" href="<?= e((string) $item['route']) ?>"
-           <?= $active ? 'aria-current="page"' : '' ?>>
+           <?= $active ? 'aria-current="page"' : '' ?> <?= $active ? '' : 'data-prefetch' ?>>
             <i class="bi <?= e((string) $item['icon']) ?>" aria-hidden="true"></i>
             <span><?= e(__((string) $item['label'])) ?></span>
         </a>

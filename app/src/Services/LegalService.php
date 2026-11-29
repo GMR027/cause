@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cauce\Services;
 
 use Cauce\Config\Database;
+use Cauce\Helpers\Cache;
 use Cauce\Helpers\Client;
 use PDO;
 use RuntimeException;
@@ -18,10 +19,18 @@ final class LegalService
 
     public const TYPES = ['privacidad', 'terminos', 'aviso'];
 
+    private const CURRENT_CACHE_KEY = 'legal_current_v1';
+
     private PDO $db;
+
+    private bool $cacheable;
+
+    /** @var array<int, array<string, list<string>>> */
+    private static array $acceptedCache = [];
 
     public function __construct(?PDO $db = null)
     {
+        $this->cacheable = $db === null;
         $this->db = $db ?? Database::connection();
     }
 
@@ -30,6 +39,14 @@ final class LegalService
      */
     public function current(): array
     {
+        if ($this->cacheable) {
+            $cached = Cache::get(self::CURRENT_CACHE_KEY);
+
+            if (is_array($cached)) {
+                return $cached;
+            }
+        }
+
         $statement = $this->db->query(
             "SELECT * FROM legal_documentos WHERE vigente = 1 ORDER BY tipo ASC, published_at DESC, id DESC"
         );
@@ -43,6 +60,14 @@ final class LegalService
             }
         }
 
+        if ($this->cacheable) {
+            try {
+                Cache::put(self::CURRENT_CACHE_KEY, $result, 3600);
+            } catch (\Throwable) {
+                // Sin caché de archivo se consulta cada vez; no es fatal.
+            }
+        }
+
         return $result;
     }
 
@@ -51,14 +76,7 @@ final class LegalService
      */
     public function currentFor(string $type): ?array
     {
-        $statement = $this->db->prepare(
-            'SELECT * FROM legal_documentos WHERE tipo = ? AND vigente = 1
-             ORDER BY published_at DESC, id DESC LIMIT 1'
-        );
-        $statement->execute([$type]);
-        $document = $statement->fetch();
-
-        return is_array($document) ? $document : null;
+        return $this->current()[$type] ?? null;
     }
 
     /**
@@ -130,6 +148,8 @@ final class LegalService
                 Client::userAgent(),
             ]);
         }
+
+        unset(self::$acceptedCache[(int) $user['id']]);
     }
 
     /**
@@ -189,6 +209,7 @@ final class LegalService
             ]);
             $id = (int) $this->db->lastInsertId();
             $this->db->commit();
+            Cache::forget(self::CURRENT_CACHE_KEY);
 
             return $id;
         } catch (\Throwable $exception) {
@@ -209,6 +230,10 @@ final class LegalService
      */
     private function acceptedVersions(int $userId): array
     {
+        if (isset(self::$acceptedCache[$userId])) {
+            return self::$acceptedCache[$userId];
+        }
+
         $statement = $this->db->prepare(
             'SELECT tipo, version FROM legal_aceptaciones WHERE user_id = ?'
         );
@@ -219,7 +244,7 @@ final class LegalService
             $result[(string) $row['tipo']][] = (string) $row['version'];
         }
 
-        return $result;
+        return self::$acceptedCache[$userId] = $result;
     }
 
     public function acceptedCount(string $type, string $version): int

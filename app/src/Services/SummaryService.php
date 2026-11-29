@@ -104,11 +104,14 @@ final class SummaryService
 
         $categories = [];
         $gastos = new GastoRepository();
+        $methodCategories = $support->categories($user);
+        $names = array_map(static fn (array $category): string => (string) $category['nombre'], $methodCategories);
+        $availability = $gastos->availabilityForCategories($userId, $names, $period['inicio'], $period['fin']);
 
-        foreach ($support->categories($user) as $category) {
+        foreach ($methodCategories as $category) {
             $name = (string) $category['nombre'];
-            $assigned = $gastos->sumAssignedForPart($userId, $name, $period['inicio'], $period['fin']);
-            $spent = $gastos->sumSpentForPart($userId, $name, $period['inicio'], $period['fin']);
+            $assigned = (int) ($availability['assigned'][$name] ?? 0);
+            $spent = (int) ($availability['spent'][$name] ?? 0);
 
             if ($assigned === 0 && $spent === 0) {
                 continue;

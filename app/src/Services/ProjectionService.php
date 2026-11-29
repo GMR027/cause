@@ -16,9 +16,10 @@ final class ProjectionService
 {
     /**
      * @param array<string, mixed> $user
+     * @param array<string, array{tipo: string, asignado: int, gastado: int, disponible: int}>|null $availableMap
      * @return array<string, mixed>
      */
-    public function forUser(array $user): array
+    public function forUser(array $user, ?array $availableMap = null): array
     {
         $support = new FinanceSupportService();
         $period = $support->period($user);
@@ -35,8 +36,9 @@ final class ProjectionService
         $dailyRate = $spent / $elapsed;
         $projectedSpend = (int) round($spent + $dailyRate * $remaining);
         $categories = [];
+        $availableMap ??= (new GastoService())->disponiblePorParte($user);
 
-        foreach ((new GastoService())->disponiblePorParte($user) as $name => $category) {
+        foreach ($availableMap as $name => $category) {
             if (!in_array((string) $category['tipo'], ['controlada', 'mejora'], true) || (int) $category['asignado'] <= 0) {
                 continue;
             }

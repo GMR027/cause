@@ -15,20 +15,34 @@ final class SharingRepository
 {
     private PDO $db;
 
+    /** @var array<string, int> */
+    private static array $sumCache = [];
+
     public function __construct(?PDO $db = null)
     {
         $this->db = $db ?? Database::connection();
     }
 
+    private static function clearSumCache(): void
+    {
+        self::$sumCache = [];
+    }
+
     public function sumPeriod(int $userId, string $inicio, string $fin): int
     {
+        $key = 'p|' . $userId . '|' . $inicio . '|' . $fin;
+
+        if (isset(self::$sumCache[$key])) {
+            return self::$sumCache[$key];
+        }
+
         $stmt = $this->db->prepare(
             'SELECT COALESCE(SUM(monto_principal_centavos), 0) FROM compartidos
              WHERE user_id = ? AND fecha BETWEEN ? AND ?'
         );
         $stmt->execute([$userId, $inicio, $fin]);
 
-        return (int) $stmt->fetchColumn();
+        return self::$sumCache[$key] = (int) $stmt->fetchColumn();
     }
 
     /**
@@ -36,23 +50,35 @@ final class SharingRepository
      */
     public function sumPeriodNormal(int $userId, string $inicio, string $fin): int
     {
+        $key = 'n|' . $userId . '|' . $inicio . '|' . $fin;
+
+        if (isset(self::$sumCache[$key])) {
+            return self::$sumCache[$key];
+        }
+
         $stmt = $this->db->prepare(
             'SELECT COALESCE(SUM(monto_principal_centavos), 0) FROM compartidos
              WHERE user_id = ? AND fecha BETWEEN ? AND ? AND es_extra = 0'
         );
         $stmt->execute([$userId, $inicio, $fin]);
 
-        return (int) $stmt->fetchColumn();
+        return self::$sumCache[$key] = (int) $stmt->fetchColumn();
     }
 
     public function sumTotal(int $userId): int
     {
+        $key = 't|' . $userId;
+
+        if (isset(self::$sumCache[$key])) {
+            return self::$sumCache[$key];
+        }
+
         $stmt = $this->db->prepare(
             'SELECT COALESCE(SUM(monto_principal_centavos), 0) FROM compartidos WHERE user_id = ?'
         );
         $stmt->execute([$userId]);
 
-        return (int) $stmt->fetchColumn();
+        return self::$sumCache[$key] = (int) $stmt->fetchColumn();
     }
 
     /**
@@ -95,6 +121,8 @@ final class SharingRepository
         bool $extra,
         string $date
     ): int {
+        self::clearSumCache();
+
         $stmt = $this->db->prepare(
             'INSERT INTO compartidos
                 (user_id, monto_centavos, monto_principal_centavos, moneda, destinatario, es_extra, fecha, created_at, updated_at)
@@ -123,6 +151,8 @@ final class SharingRepository
 
     public function update(int $id, int $userId, int $amount, ?string $recipient, bool $extra, string $date): void
     {
+        self::clearSumCache();
+
         $row = $this->find($id, $userId);
         $currency = (string) ($row['moneda'] ?? 'MXN');
         $stmt = $this->db->prepare(
@@ -139,6 +169,8 @@ final class SharingRepository
 
     public function delete(int $id, int $userId): void
     {
+        self::clearSumCache();
+
         $stmt = $this->db->prepare('DELETE FROM compartidos WHERE id = ? AND user_id = ?');
         $stmt->execute([$id, $userId]);
     }

@@ -306,18 +306,21 @@ final class NotificationService
         $period = $support->period($user);
         $gastos = new GastoRepository();
         $userId = (int) $user['id'];
+        $categories = $support->categories($user);
+        $names = array_map(static fn (array $category): string => (string) $category['nombre'], $categories);
+        $availability = $gastos->availabilityForCategories($userId, $names, $period['inicio'], $period['fin']);
         $alerts80 = [];
         $alerts100 = [];
 
-        foreach ($support->categories($user) as $category) {
+        foreach ($categories as $category) {
             $name = (string) $category['nombre'];
-            $assigned = $gastos->sumAssignedForPart($userId, $name, $period['inicio'], $period['fin']);
+            $assigned = (int) ($availability['assigned'][$name] ?? 0);
 
             if ($assigned <= 0) {
                 continue;
             }
 
-            $spent = $gastos->sumSpentForPart($userId, $name, $period['inicio'], $period['fin']);
+            $spent = (int) ($availability['spent'][$name] ?? 0);
             $ratio = ($spent / $assigned) * 100;
 
             if ($ratio >= 80) {

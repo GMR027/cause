@@ -11,9 +11,32 @@ final class GastoRepository
 {
     private PDO $db;
 
+    /** @var array<string, int> */
+    private static array $sumByPeriodCache = [];
+
+    /** @var array<string, array{assigned: array<string, int>, spent: array<string, int>}> */
+    private static array $availabilityCache = [];
+
+    /** @var array<string, array<string, int>> */
+    private static array $spentCache = [];
+
     public function __construct(?PDO $db = null)
     {
         $this->db = $db ?? Database::connection();
+    }
+
+    private static function clearReadCaches(): void
+    {
+        self::$sumByPeriodCache = [];
+        self::$availabilityCache = [];
+        self::$spentCache = [];
+    }
+
+    private static function categoriesKey(array $categories): string
+    {
+        sort($categories);
+
+        return implode("\x1f", $categories);
     }
 
     /**
@@ -30,6 +53,8 @@ final class GastoRepository
      */
     public function create(array $data): int
     {
+        self::clearReadCaches();
+
         $stmt = $this->db->prepare(
             'INSERT INTO gastos
                 (user_id, periodo_inicio, periodo_fin, monto_centavos, monto_principal_centavos, moneda,
@@ -91,6 +116,8 @@ final class GastoRepository
      */
     public function update(int $id, int $userId, array $data): void
     {
+        self::clearReadCaches();
+
         $stmt = $this->db->prepare(
             'UPDATE gastos SET
                 monto_centavos = :monto_centavos,
@@ -139,6 +166,8 @@ final class GastoRepository
 
     public function delete(int $id, int $userId): void
     {
+        self::clearReadCaches();
+
         $stmt = $this->db->prepare('DELETE FROM gastos WHERE id = ? AND user_id = ?');
         $stmt->execute([$id, $userId]);
     }
@@ -260,6 +289,135 @@ final class GastoRepository
         $stmt->execute([$userId, $part, $periodoInicio, $periodoFin, $excludeGastoId]);
 
         return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * Asignado y gastado de varias categorías en una sola pasada.
+     *
+     * Sustituye el patrón de 3 consultas por categoría (asignación + ajustes
+     * por movimientos + gasto) que se repetía en Inicio, cumplimiento,
+     * notificaciones e insights.
+     *
+     * @param list<string> $categories
+     * @return array{assigned: array<string, int>, spent: array<string, int>}
+     */
+    public function availabilityForCategories(
+        int $userId,
+        array $categories,
+        string $periodoInicio,
+        string $periodoFin
+    ): array {
+        $categories = array_values(array_unique(array_filter($categories, 'is_string')));
+        sort($categories);
+
+        if ($categories === []) {
+            return ['assigned' => [], 'spent' => []];
+        }
+
+        $cacheKey = $userId . '|' . $periodoInicio . '|' . $periodoFin . '|' . self::categoriesKey($categories);
+
+        if (isset(self::$availabilityCache[$cacheKey])) {
+            return self::$availabilityCache[$cacheKey];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($categories), '?'));
+        $assigned = [];
+
+        $stmt = $this->db->prepare(
+            "SELECT a.categoria, COALESCE(SUM(a.monto_principal_centavos), 0) AS total
+             FROM asignaciones a
+             JOIN ingresos i ON i.id = a.ingreso_id
+             WHERE a.user_id = ?
+               AND a.categoria IN ({$placeholders})
+               AND i.periodo_inicio = ?
+               AND i.periodo_fin = ?
+               AND a.estado IN ('acreditado', 'justificado')
+             GROUP BY a.categoria"
+        );
+        $stmt->execute(array_merge([$userId], $categories, [$periodoInicio, $periodoFin]));
+
+        foreach ($stmt->fetchAll() as $row) {
+            $assigned[(string) $row['categoria']] = (int) $row['total'];
+        }
+
+        $netStmt = $this->db->prepare(
+            "SELECT categoria, COALESCE(SUM(total), 0) AS total
+             FROM (
+                 SELECT destino AS categoria, monto_principal_centavos AS total
+                 FROM movimientos
+                 WHERE user_id = ? AND periodo_inicio = ? AND periodo_fin = ?
+                   AND destino IN ({$placeholders})
+                 UNION ALL
+                 SELECT origen AS categoria, -monto_principal_centavos AS total
+                 FROM movimientos
+                 WHERE user_id = ? AND periodo_inicio = ? AND periodo_fin = ?
+                   AND origen IN ({$placeholders})
+             ) ajustes
+             GROUP BY categoria"
+        );
+        $netStmt->execute(array_merge(
+            [$userId, $periodoInicio, $periodoFin],
+            $categories,
+            [$userId, $periodoInicio, $periodoFin],
+            $categories
+        ));
+
+        foreach ($netStmt->fetchAll() as $row) {
+            $category = (string) $row['categoria'];
+            $assigned[$category] = ($assigned[$category] ?? 0) + (int) $row['total'];
+        }
+
+        return self::$availabilityCache[$cacheKey] = [
+            'assigned' => $assigned,
+            'spent' => $this->spentForCategories($userId, $categories, $periodoInicio, $periodoFin),
+        ];
+    }
+
+    /**
+     * Gastado (solo gastos asignados) de varias categorías.
+     *
+     * @param list<string> $categories
+     * @return array<string, int>
+     */
+    public function spentForCategories(
+        int $userId,
+        array $categories,
+        string $periodoInicio,
+        string $periodoFin
+    ): array {
+        $categories = array_values(array_unique(array_filter($categories, 'is_string')));
+        sort($categories);
+
+        if ($categories === []) {
+            return [];
+        }
+
+        $cacheKey = $userId . '|' . $periodoInicio . '|' . $periodoFin . '|' . self::categoriesKey($categories);
+
+        if (isset(self::$spentCache[$cacheKey])) {
+            return self::$spentCache[$cacheKey];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($categories), '?'));
+        $stmt = $this->db->prepare(
+            "SELECT parte_metodo, COALESCE(SUM(monto_principal_centavos), 0) AS total
+             FROM gastos
+             WHERE user_id = ?
+               AND parte_metodo IN ({$placeholders})
+               AND periodo_inicio = ?
+               AND periodo_fin = ?
+               AND estado = 'asignado'
+             GROUP BY parte_metodo"
+        );
+        $stmt->execute(array_merge([$userId], $categories, [$periodoInicio, $periodoFin]));
+
+        $result = [];
+
+        foreach ($stmt->fetchAll() as $row) {
+            $result[(string) $row['parte_metodo']] = (int) $row['total'];
+        }
+
+        return self::$spentCache[$cacheKey] = $result;
     }
 
     /**
@@ -425,6 +583,12 @@ final class GastoRepository
 
     public function sumByPeriod(int $userId, string $periodoInicio, string $periodoFin): int
     {
+        $key = $userId . '|' . $periodoInicio . '|' . $periodoFin;
+
+        if (isset(self::$sumByPeriodCache[$key])) {
+            return self::$sumByPeriodCache[$key];
+        }
+
         $stmt = $this->db->prepare(
             "SELECT COALESCE(SUM(monto_principal_centavos), 0)
              FROM gastos
@@ -433,7 +597,7 @@ final class GastoRepository
         );
         $stmt->execute([$userId, $periodoInicio, $periodoFin]);
 
-        return (int) $stmt->fetchColumn();
+        return self::$sumByPeriodCache[$key] = (int) $stmt->fetchColumn();
     }
 
     public function sumBetween(int $userId, string $inicio, string $fin): int

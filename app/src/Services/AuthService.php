@@ -50,17 +50,17 @@ final class AuthService
                 return null;
             }
 
-            $session = (new SessionRepository())->find($sessionId);
+            $row = (new SessionRepository())->findWithUser($sessionId);
 
-            if ($session === null || (int) $session['user_id'] !== (int) $_SESSION['user_id']) {
+            if ($row === null || (int) $row['session_user_id'] !== (int) $_SESSION['user_id']) {
                 self::forget();
                 return null;
             }
 
             $idleSeconds = (int) config('security.session.idle_minutes', 720) * 60;
             $absoluteSeconds = (int) config('security.session.absolute_days', 30) * 86400;
-            $lastActivity = strtotime((string) ($session['last_activity'] ?? '')) ?: 0;
-            $createdAt = strtotime((string) ($session['created_at'] ?? '')) ?: 0;
+            $lastActivity = strtotime((string) ($row['last_activity'] ?? '')) ?: 0;
+            $createdAt = strtotime((string) ($row['session_created_at'] ?? '')) ?: 0;
 
             if ($lastActivity === 0 || $createdAt === 0
                 || time() - $lastActivity > $idleSeconds
@@ -73,12 +73,8 @@ final class AuthService
                 return null;
             }
 
-            $user = (new UserRepository())->findById((int) $_SESSION['user_id']);
-
-            if ($user === null) {
-                self::forget();
-                return null;
-            }
+            $user = $row;
+            unset($user['session_id'], $user['session_user_id'], $user['last_activity'], $user['session_created_at']);
 
             if ((string) ($user['estado'] ?? 'activo') === 'suspendido') {
                 (new SessionRepository())->delete($sessionId);
@@ -88,7 +84,11 @@ final class AuthService
                 return null;
             }
 
-            (new SessionRepository())->touch($sessionId);
+            // El latido de la sesión no necesita escribirse en cada clic; con
+            // uno por minuto alcanza para el bloqueo por inactividad.
+            if (!request_is_speculative() && time() - $lastActivity > 60) {
+                (new SessionRepository())->touch($sessionId);
+            }
 
             self::$user = $user;
 

@@ -19,7 +19,7 @@ $fabItems = (array) config('navigation.fab', []);
     <div class="offcanvas-body pt-0">
         <div class="d-grid gap-2">
             <?php foreach ($fabItems as $item): ?>
-                <a class="app-sheet-action" href="<?= e((string) $item['route']) ?>">
+                <a class="app-sheet-action" href="<?= e((string) $item['route']) ?>" data-prefetch>
                     <span class="app-sheet-icon">
                         <i class="bi <?= e((string) $item['icon']) ?>" aria-hidden="true"></i>
                     </span>

@@ -25,6 +25,15 @@ final class MethodService
     public const CUSTOM_MAX_CATEGORIES = 10;
 
     /**
+     * Caché de la petición: la mayoría de las pantallas consultan el método
+     * activo desde varios servicios. Sin esto se repiten las mismas dos
+     * consultas (usuario_metodos + metodos) hasta diez veces por página.
+     *
+     * @var array<int, array{active: array<string, mixed>, method: array<string, mixed>, percentages: array<string, float>}|null>
+     */
+    private static array $activeDataCache = [];
+
+    /**
      * @param list<array{nombre: string, porcentaje: ?int, tipo: string, orden: int}> $categories
      * @param array<string, int|float> $stored
      * @return array<string, float>
@@ -141,26 +150,40 @@ final class MethodService
      */
     public function activeData(array $user): ?array
     {
-        $active = (new UsuarioMetodoRepository())->activeForUser((int) $user['id']);
+        $userId = (int) $user['id'];
+
+        if (array_key_exists($userId, self::$activeDataCache)) {
+            return self::$activeDataCache[$userId];
+        }
+
+        $active = (new UsuarioMetodoRepository())->activeForUser($userId);
 
         if ($active === null) {
-            return null;
+            return self::$activeDataCache[$userId] = null;
         }
 
         $method = (new MetodoRepository())->findById((int) $active['metodo_id']);
 
         if ($method === null) {
-            return null;
+            return self::$activeDataCache[$userId] = null;
         }
 
         $stored = json_decode((string) ($active['porcentajes_json'] ?? ''), true);
         $stored = is_array($stored) ? $stored : [];
 
-        return [
+        return self::$activeDataCache[$userId] = [
             'active' => $active,
             'method' => $method,
             'percentages' => $this->buildPercentages($method['categorias'], $stored),
         ];
+    }
+
+    /**
+     * Invalida la caché de la petición después de guardar o activar un método.
+     */
+    public static function forgetActiveData(int $userId): void
+    {
+        unset(self::$activeDataCache[$userId]);
     }
 
     /**
@@ -646,6 +669,7 @@ final class MethodService
             }
 
             $db->commit();
+            self::forgetActiveData($userId);
         } catch (Throwable $exception) {
             if ($db->inTransaction()) {
                 $db->rollBack();
@@ -752,6 +776,7 @@ final class MethodService
             }
 
             $db->commit();
+            self::forgetActiveData($userId);
         } catch (Throwable $exception) {
             if ($db->inTransaction()) {
                 $db->rollBack();
@@ -781,6 +806,8 @@ final class MethodService
         if (!(new MetodoRepository())->archiveCustom($id, $userId)) {
             return ['settings.metodo.errors.unknown'];
         }
+
+        self::forgetActiveData($userId);
 
         return [];
     }
@@ -885,6 +912,7 @@ final class MethodService
             }
 
             $db->commit();
+            self::forgetActiveData((int) $user['id']);
         } catch (Throwable $exception) {
             if ($db->inTransaction()) {
                 $db->rollBack();

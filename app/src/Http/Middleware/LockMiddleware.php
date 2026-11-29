@@ -49,7 +49,9 @@ final class LockMiddleware implements MiddlewareInterface
             redirect('/desbloquear');
         }
 
-        $_SESSION['_last_seen_at'] = time();
+        if (!request_is_speculative()) {
+            $_SESSION['_last_seen_at'] = time();
+        }
 
         return true;
     }

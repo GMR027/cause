@@ -8,7 +8,7 @@ $currentUri = $_SERVER['REQUEST_URI'] ?? '/';
 <div class="offcanvas offcanvas-start app-drawer" tabindex="-1" id="appDrawer"
      aria-labelledby="appDrawerLabel">
     <div class="offcanvas-header">
-        <a href="/inicio" class="app-brand" id="appDrawerLabel">
+        <a href="/inicio" class="app-brand" id="appDrawerLabel" data-prefetch>
             <img class="brand-icon" src="<?= asset_versioned('img/logo-animated.svg') ?>" alt="" width="48" height="48" aria-hidden="true">
             <span class="app-brand-name"><?= e($appName) ?></span>
         </a>

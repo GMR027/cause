@@ -20,7 +20,7 @@ final class NotificationMiddleware implements MiddlewareInterface
     {
         $user = AuthService::user();
 
-        if ($user === null) {
+        if ($user === null || request_is_speculative()) {
             return true;
         }
 

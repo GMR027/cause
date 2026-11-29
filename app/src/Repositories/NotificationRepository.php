@@ -22,6 +22,15 @@ final class NotificationRepository
 
     private PDO $db;
 
+    /** @var array<int, true> */
+    private static array $defaultsEnsured = [];
+
+    /** @var array<int, array<string, array<string, mixed>>> */
+    private static array $configCache = [];
+
+    /** @var array<int, int> */
+    private static array $unreadCache = [];
+
     public function __construct(?PDO $db = null)
     {
         $this->db = $db ?? Database::connection();
@@ -29,15 +38,25 @@ final class NotificationRepository
 
     public function ensureDefaults(int $userId): void
     {
+        if (isset(self::$defaultsEnsured[$userId])) {
+            return;
+        }
+
+        $rows = [];
+        $params = [];
+
+        foreach (self::DEFAULTS as $type => [$hour, $frequency]) {
+            $rows[] = '(?, ?, 1, ?, ?, NOW(), NOW())';
+            array_push($params, $userId, $type, $hour, $frequency);
+        }
+
         $stmt = $this->db->prepare(
             'INSERT IGNORE INTO notificaciones_config
                 (user_id, tipo, activo, hora, frecuencia, created_at, updated_at)
-             VALUES (?, ?, 1, ?, ?, NOW(), NOW())'
+             VALUES ' . implode(', ', $rows)
         );
-
-        foreach (self::DEFAULTS as $type => [$hour, $frequency]) {
-            $stmt->execute([$userId, $type, $hour, $frequency]);
-        }
+        $stmt->execute($params);
+        self::$defaultsEnsured[$userId] = true;
     }
 
     /**
@@ -45,6 +64,10 @@ final class NotificationRepository
      */
     public function configForUser(int $userId): array
     {
+        if (isset(self::$configCache[$userId])) {
+            return self::$configCache[$userId];
+        }
+
         $this->ensureDefaults($userId);
         $stmt = $this->db->prepare('SELECT * FROM notificaciones_config WHERE user_id = ?');
         $stmt->execute([$userId]);
@@ -55,7 +78,7 @@ final class NotificationRepository
             $config[(string) $row['tipo']] = $row;
         }
 
-        return $config;
+        return self::$configCache[$userId] = $config;
     }
 
     public function setAllActive(int $userId, bool $active): void
@@ -65,6 +88,7 @@ final class NotificationRepository
             'UPDATE notificaciones_config SET activo = ?, updated_at = NOW() WHERE user_id = ?'
         );
         $stmt->execute([$active ? 1 : 0, $userId]);
+        unset(self::$configCache[$userId]);
     }
 
     public function updateConfig(
@@ -82,6 +106,7 @@ final class NotificationRepository
                 activo = VALUES(activo), hora = VALUES(hora), frecuencia = VALUES(frecuencia), updated_at = NOW()'
         );
         $stmt->execute([$userId, $type, $active ? 1 : 0, $hour, $frequency]);
+        unset(self::$configCache[$userId], self::$unreadCache[$userId]);
     }
 
     public function create(
@@ -115,7 +140,13 @@ final class NotificationRepository
             $referenceId,
         ]);
 
-        return $stmt->rowCount() > 0 ? (int) $this->db->lastInsertId() : null;
+        if ($stmt->rowCount() > 0) {
+            unset(self::$unreadCache[$userId]);
+
+            return (int) $this->db->lastInsertId();
+        }
+
+        return null;
     }
 
     public function markPushHandled(int $id): void
@@ -147,10 +178,14 @@ final class NotificationRepository
 
     public function unreadCount(int $userId): int
     {
+        if (isset(self::$unreadCache[$userId])) {
+            return self::$unreadCache[$userId];
+        }
+
         $stmt = $this->db->prepare('SELECT COUNT(*) FROM notificaciones WHERE user_id = ? AND leida = 0 AND descartada = 0');
         $stmt->execute([$userId]);
 
-        return (int) $stmt->fetchColumn();
+        return self::$unreadCache[$userId] = (int) $stmt->fetchColumn();
     }
 
     public function markRead(int $id, int $userId): void
@@ -159,6 +194,7 @@ final class NotificationRepository
             'UPDATE notificaciones SET leida = 1, updated_at = NOW() WHERE id = ? AND user_id = ?'
         );
         $stmt->execute([$id, $userId]);
+        unset(self::$unreadCache[$userId]);
     }
 
     /**
@@ -171,6 +207,7 @@ final class NotificationRepository
             'UPDATE notificaciones SET descartada = 1, leida = 1, updated_at = NOW() WHERE id = ? AND user_id = ?'
         );
         $stmt->execute([$id, $userId]);
+        unset(self::$unreadCache[$userId]);
     }
 
     public function markAllRead(int $userId): void
@@ -179,6 +216,7 @@ final class NotificationRepository
             'UPDATE notificaciones SET leida = 1, updated_at = NOW() WHERE user_id = ? AND leida = 0'
         );
         $stmt->execute([$userId]);
+        unset(self::$unreadCache[$userId]);
     }
 
     /**

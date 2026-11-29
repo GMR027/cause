@@ -31,6 +31,16 @@ final class GamificationMiddleware implements MiddlewareInterface
         $onboarded = (int) ($user['onboarding_completado'] ?? 0) === 1;
         View::share(['gamificationEnabled' => $enabled]);
 
+        if (request_is_speculative()) {
+            try {
+                View::share(['pendingCelebration' => $service->pendingCelebration($user)]);
+            } catch (Throwable) {
+                // Sin celebración en la vista previa.
+            }
+
+            return true;
+        }
+
         $last = isset($_SESSION['_gamification_check']) ? (int) $_SESSION['_gamification_check'] : 0;
 
         if (time() - $last >= 300) {

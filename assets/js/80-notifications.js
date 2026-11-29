@@ -6,7 +6,7 @@
 (() => {
     const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
-    const post = (url, data) => {
+    const post = (url, data, options = {}) => {
         const body = new URLSearchParams(Object.assign({ _token: token }, data));
 
         return fetch(url, {
@@ -16,27 +16,24 @@
                 'X-Requested-With': 'fetch',
             },
             body,
+            keepalive: Boolean(options.keepalive),
         });
     };
 
-    // Marca la notificación como leída antes de navegar al detalle.
+    // Navega ya y marca como leída en segundo plano. Antes se esperaba el
+    // POST y luego se abría el detalle: dos viajes por cada clic.
     document.querySelectorAll('[data-notification-read]').forEach((link) => {
-        link.addEventListener('click', async (event) => {
+        link.addEventListener('click', () => {
             if (link.getAttribute('data-read-done') === '1') {
                 return;
             }
 
-            event.preventDefault();
-            const id = link.getAttribute('data-notification-read') || '';
-
-            try {
-                await post('/notificaciones/leer', { id });
-            } catch (error) {
-                // La navegación no depende del marcado.
-            }
-
             link.setAttribute('data-read-done', '1');
-            window.location.href = link.getAttribute('href') || '/notificaciones';
+            post('/notificaciones/leer', { id: link.getAttribute('data-notification-read') || '' }, {
+                keepalive: true,
+            }).catch(() => {
+                // La navegación no depende del marcado.
+            });
         });
     });
 

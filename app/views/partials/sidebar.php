@@ -4,7 +4,7 @@ $currentUser = $currentUser ?? null;
 $appName = $appName ?? 'Cauce';
 ?>
 <aside class="app-sidebar d-none d-xl-flex" id="appSidebar">
-    <a class="app-sidebar-brand" href="/inicio">
+    <a class="app-sidebar-brand" href="/inicio" data-prefetch>
         <img class="brand-icon" src="<?= asset_versioned('img/logo-animated.svg') ?>" alt="" width="48" height="48" aria-hidden="true">
         <span class="app-sidebar-brand-name"><?= e($appName) ?></span>
     </a>

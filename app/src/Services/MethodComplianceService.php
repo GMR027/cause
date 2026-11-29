@@ -31,16 +31,19 @@ final class MethodComplianceService
         $userId = (int) $user['id'];
         $support = new FinanceSupportService();
         $gastos = new GastoRepository();
+        $categories = $support->categories($user);
+        $names = array_map(static fn (array $category): string => (string) ($category['nombre'] ?? ''), $categories);
+        $availability = $gastos->availabilityForCategories($userId, $names, $period['inicio'], $period['fin']);
         $entries = [];
         $seenTypes = [];
 
-        foreach ($support->categories($user) as $category) {
+        foreach ($categories as $category) {
             $type = (string) ($category['tipo'] ?? '');
             $name = (string) ($category['nombre'] ?? '');
 
             if (in_array($type, ['controlada', 'mejora', 'no_controlado'], true)) {
-                $assigned = $gastos->sumAssignedForPart($userId, $name, $period['inicio'], $period['fin']);
-                $spent = $gastos->sumSpentForPart($userId, $name, $period['inicio'], $period['fin']);
+                $assigned = (int) ($availability['assigned'][$name] ?? 0);
+                $spent = (int) ($availability['spent'][$name] ?? 0);
 
                 if ($assigned <= 0) {
                     continue;
@@ -62,7 +65,15 @@ final class MethodComplianceService
             }
 
             $seenTypes[$type] = true;
-            $assigned = $support->assignedForPeriod($user, [$type], $period['inicio'], $period['fin']);
+            $assigned = 0.0;
+
+            foreach ($categories as $assignedCategory) {
+                if ((string) ($assignedCategory['tipo'] ?? '') === $type) {
+                    $assigned += (int) ($availability['assigned'][(string) $assignedCategory['nombre']] ?? 0);
+                }
+            }
+
+            $assigned = (int) $assigned;
 
             if ($assigned <= 0) {
                 continue;

@@ -8,11 +8,9 @@ use Cauce\Config\Database;
 use Cauce\Repositories\CreditCardRepository;
 use Cauce\Repositories\GastoRepository;
 use Cauce\Repositories\IngresoRepository;
-use Cauce\Repositories\MetodoRepository;
 use Cauce\Repositories\NoControladoRepository;
 use Cauce\Repositories\PlantillaRepository;
 use Cauce\Repositories\SubcategoriaRepository;
-use Cauce\Repositories\UsuarioMetodoRepository;
 use Cauce\Repositories\UserRepository;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -78,15 +76,9 @@ final class GastoService
      */
     public function categoriasActivas(array $user): array
     {
-        $active = (new UsuarioMetodoRepository())->activeForUser((int) $user['id']);
+        $data = (new MethodService())->activeData($user);
 
-        if ($active === null) {
-            return [];
-        }
-
-        $method = (new MetodoRepository())->findById((int) $active['metodo_id']);
-
-        return $method !== null ? $method['categorias'] : [];
+        return $data !== null ? $data['method']['categorias'] : [];
     }
 
     /**
@@ -130,16 +122,19 @@ final class GastoService
         $period = $this->periodoActual($user);
         $repo = new GastoRepository();
         $userId = (int) $user['id'];
+        $categories = $this->categoriasActivas($user);
+        $names = array_map(static fn (array $category): string => (string) $category['nombre'], $categories);
+        $availability = $repo->availabilityForCategories($userId, $names, $period['inicio'], $period['fin']);
         $result = [];
         $byType = [];
 
-        foreach ($this->categoriasActivas($user) as $category) {
+        foreach ($categories as $category) {
             $name = (string) $category['nombre'];
             $type = (string) $category['tipo'];
-            $assigned = $repo->sumAssignedForPart($userId, $name, $period['inicio'], $period['fin']);
+            $assigned = (int) ($availability['assigned'][$name] ?? 0);
             $spent = in_array($type, self::TIPOS_POR_MODULO, true)
                 ? 0
-                : $repo->sumSpentForPart($userId, $name, $period['inicio'], $period['fin']);
+                : (int) ($availability['spent'][$name] ?? 0);
 
             $result[$name] = [
                 'tipo' => $type,

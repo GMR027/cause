@@ -7,14 +7,13 @@ namespace Cauce\Controllers;
 use Cauce\Helpers\View;
 use Cauce\Repositories\GastoRepository;
 use Cauce\Repositories\IngresoRepository;
-use Cauce\Repositories\MetodoRepository;
 use Cauce\Repositories\NoControladoRepository;
-use Cauce\Repositories\UsuarioMetodoRepository;
 use Cauce\Services\AuthService;
 use Cauce\Services\FinanceSummaryService;
 use Cauce\Services\GamificationService;
 use Cauce\Services\GastoService;
 use Cauce\Services\InsightService;
+use Cauce\Services\MethodService;
 use Cauce\Services\OnboardingService;
 use Cauce\Services\PeriodoService;
 use Cauce\Services\ProjectionService;
@@ -42,18 +41,10 @@ final class AppController
             default => 'onboarding.greetings.evening',
         };
 
-        $active = (new UsuarioMetodoRepository())->activeForUser((int) $user['id']);
-        $methodName = null;
-        $methodCode = null;
-        $percentages = [];
-
-        if ($active !== null) {
-            $method = (new MetodoRepository())->findById((int) $active['metodo_id']);
-            $methodName = $method['nombre'] ?? null;
-            $methodCode = $method['codigo'] ?? null;
-            $decoded = json_decode((string) ($active['porcentajes_json'] ?? ''), true);
-            $percentages = is_array($decoded) ? $decoded : [];
-        }
+        $methodData = (new MethodService())->activeData($user);
+        $methodName = $methodData['method']['nombre'] ?? null;
+        $methodCode = $methodData['method']['codigo'] ?? null;
+        $percentages = $methodData['percentages'] ?? [];
 
         $period = (new PeriodoService())->calcularPeriodo($user);
         $periodStart = $period['inicio']->format('Y-m-d H:i:s');
@@ -104,7 +95,7 @@ final class AppController
         $methodStatus = $this->methodStatus($availableMap);
         $finance = (new FinanceSummaryService())->forUser($user, $availableMap);
         $progress = (new GamificationService())->homeCard($user);
-        $projection = (new ProjectionService())->forUser($user);
+        $projection = (new ProjectionService())->forUser($user, $availableMap);
         $score = (new ScoreService())->panel($user);
 
         echo View::render('app/inicio', [

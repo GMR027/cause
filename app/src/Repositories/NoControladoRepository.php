@@ -11,6 +11,9 @@ final class NoControladoRepository
 {
     private PDO $db;
 
+    /** @var array<string, int> */
+    private static array $sumCache = [];
+
     public function __construct(?PDO $db = null)
     {
         $this->db = $db ?? Database::connection();
@@ -26,6 +29,8 @@ final class NoControladoRepository
         ?int $referenciaId = null,
         ?string $nota = null
     ): int {
+        self::$sumCache = [];
+
         $stmt = $this->db->prepare(
             'INSERT INTO no_controlado
                 (user_id, periodo_inicio, periodo_fin, monto_centavos, monto_principal_centavos, moneda,
@@ -50,6 +55,12 @@ final class NoControladoRepository
 
     public function totalForPeriod(int $userId, string $periodoInicio, string $periodoFin): int
     {
+        $key = $userId . '|' . $periodoInicio . '|' . $periodoFin;
+
+        if (isset(self::$sumCache[$key])) {
+            return self::$sumCache[$key];
+        }
+
         $stmt = $this->db->prepare(
             'SELECT COALESCE(SUM(monto_principal_centavos), 0)
              FROM no_controlado
@@ -57,11 +68,13 @@ final class NoControladoRepository
         );
         $stmt->execute([$userId, $periodoInicio, $periodoFin]);
 
-        return (int) $stmt->fetchColumn();
+        return self::$sumCache[$key] = (int) $stmt->fetchColumn();
     }
 
     public function deleteByReferencia(int $userId, string $origen, int $referenciaId): void
     {
+        self::$sumCache = [];
+
         $stmt = $this->db->prepare(
             'DELETE FROM no_controlado
              WHERE user_id = ? AND origen = ? AND referencia_id = ?'

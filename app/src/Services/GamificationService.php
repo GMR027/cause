@@ -8,9 +8,7 @@ use Cauce\Repositories\DonationRepository;
 use Cauce\Repositories\GamificationRepository;
 use Cauce\Repositories\IngresoRepository;
 use Cauce\Repositories\InvestmentRepository;
-use Cauce\Repositories\MetodoRepository;
 use Cauce\Repositories\SavingsRepository;
-use Cauce\Repositories\UsuarioMetodoRepository;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -697,15 +695,9 @@ final class GamificationService
      */
     private function methodCode(array $user): ?string
     {
-        $active = (new UsuarioMetodoRepository())->activeForUser((int) $user['id']);
+        $data = (new MethodService())->activeData($user);
 
-        if ($active === null) {
-            return null;
-        }
-
-        $method = (new MetodoRepository())->findById((int) $active['metodo_id']);
-
-        return $method !== null ? (string) $method['codigo'] : null;
+        return $data !== null ? (string) $data['method']['codigo'] : null;
     }
 
     private function support(): FinanceSupportService

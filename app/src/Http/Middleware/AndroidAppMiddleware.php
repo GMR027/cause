@@ -27,7 +27,11 @@ final class AndroidAppMiddleware implements MiddlewareInterface
         try {
             $service = new AndroidAppService();
             $user = AuthService::user();
-            $service->recordVisit($user !== null ? (int) $user['id'] : null);
+
+            if (!request_is_speculative()) {
+                $service->recordVisit($user !== null ? (int) $user['id'] : null);
+            }
+
             $latest = $service->latest();
             $shared = ['androidApp' => $app];
 

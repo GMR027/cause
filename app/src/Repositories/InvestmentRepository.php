@@ -12,9 +12,17 @@ final class InvestmentRepository
 {
     private PDO $db;
 
+    /** @var array<string, int|array<string, int>> */
+    private static array $sumCache = [];
+
     public function __construct(?PDO $db = null)
     {
         $this->db = $db ?? Database::connection();
+    }
+
+    private static function clearSumCache(): void
+    {
+        self::$sumCache = [];
     }
 
     public function sumContributions(
@@ -25,6 +33,13 @@ final class InvestmentRepository
         ?bool $normalOnly = null,
         int $excludeId = 0
     ): int {
+        $key = 'c|' . $userId . '|' . ($instrument ?? '') . '|' . ($inicio ?? '') . '|' . ($fin ?? '')
+            . '|' . ($normalOnly === null ? 'n' : ($normalOnly ? '1' : '0')) . '|' . $excludeId;
+
+        if (isset(self::$sumCache[$key])) {
+            return (int) self::$sumCache[$key];
+        }
+
         $where = ['user_id = ?'];
         $params = [$userId];
 
@@ -53,7 +68,7 @@ final class InvestmentRepository
         );
         $stmt->execute($params);
 
-        return (int) $stmt->fetchColumn();
+        return (int) (self::$sumCache[$key] = (int) $stmt->fetchColumn());
     }
 
     public function sumWithdrawals(
@@ -63,6 +78,12 @@ final class InvestmentRepository
         ?string $fin = null,
         int $excludeId = 0
     ): int {
+        $key = 'w|' . $userId . '|' . ($instrument ?? '') . '|' . ($inicio ?? '') . '|' . ($fin ?? '') . '|' . $excludeId;
+
+        if (isset(self::$sumCache[$key])) {
+            return (int) self::$sumCache[$key];
+        }
+
         $where = ['user_id = ?'];
         $params = [$userId];
 
@@ -87,7 +108,7 @@ final class InvestmentRepository
         );
         $stmt->execute($params);
 
-        return (int) $stmt->fetchColumn();
+        return (int) (self::$sumCache[$key] = (int) $stmt->fetchColumn());
     }
 
     /**
@@ -95,6 +116,12 @@ final class InvestmentRepository
      */
     public function totalsByInstrument(int $userId): array
     {
+        $cacheKey = 't|' . $userId;
+
+        if (isset(self::$sumCache[$cacheKey])) {
+            return self::$sumCache[$cacheKey];
+        }
+
         $totals = [];
 
         $stmt = $this->db->query(
@@ -116,7 +143,7 @@ final class InvestmentRepository
             $totals[$key] = ($totals[$key] ?? 0) - (int) $row['total'];
         }
 
-        return $totals;
+        return self::$sumCache[$cacheKey] = $totals;
     }
 
     /**
@@ -171,6 +198,8 @@ final class InvestmentRepository
         ?int $portfolioId = null,
         ?int $positionId = null
     ): int {
+        self::clearSumCache();
+
         $stmt = $this->db->prepare(
             'INSERT INTO aportaciones_inversion
                 (user_id, monto_centavos, monto_principal_centavos, moneda, instrumento, portafolio_id, posicion_id,
@@ -197,6 +226,8 @@ final class InvestmentRepository
         ?int $portfolioId = null,
         ?int $positionId = null
     ): int {
+        self::clearSumCache();
+
         $stmt = $this->db->prepare(
             'INSERT INTO retiros_inversion
                 (user_id, monto_centavos, monto_principal_centavos, moneda, instrumento, portafolio_id, posicion_id,
@@ -238,6 +269,8 @@ final class InvestmentRepository
 
     public function updateContribution(int $id, int $userId, int $amount, bool $extra, string $date): void
     {
+        self::clearSumCache();
+
         $stmt = $this->db->prepare(
             'UPDATE aportaciones_inversion SET monto_centavos = ?, es_extra = ?, fecha = ?, updated_at = NOW()
              WHERE id = ? AND user_id = ?'
@@ -253,6 +286,8 @@ final class InvestmentRepository
         ?string $text,
         string $date
     ): void {
+        self::clearSumCache();
+
         $stmt = $this->db->prepare(
             'UPDATE retiros_inversion SET monto_centavos = ?, motivo_catalogo = ?, motivo_texto = ?, fecha = ?, updated_at = NOW()
              WHERE id = ? AND user_id = ?'
@@ -262,12 +297,16 @@ final class InvestmentRepository
 
     public function deleteContribution(int $id, int $userId): void
     {
+        self::clearSumCache();
+
         $stmt = $this->db->prepare('DELETE FROM aportaciones_inversion WHERE id = ? AND user_id = ?');
         $stmt->execute([$id, $userId]);
     }
 
     public function deleteWithdrawal(int $id, int $userId): void
     {
+        self::clearSumCache();
+
         $stmt = $this->db->prepare('DELETE FROM retiros_inversion WHERE id = ? AND user_id = ?');
         $stmt->execute([$id, $userId]);
     }

@@ -6,9 +6,7 @@ namespace Cauce\Services;
 
 use Cauce\Repositories\GastoRepository;
 use Cauce\Repositories\IngresoRepository;
-use Cauce\Repositories\MetodoRepository;
 use Cauce\Repositories\NoControladoRepository;
-use Cauce\Repositories\UsuarioMetodoRepository;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -67,14 +65,19 @@ final class InsightService
             ];
         }
 
-        $active = (new UsuarioMetodoRepository())->activeForUser($userId);
-        $method = $active !== null ? (new MetodoRepository())->findById((int) $active['metodo_id']) : null;
+        $method = (new MethodService())->activeData($user);
 
         if ($method !== null) {
-            foreach ($method['categorias'] as $category) {
+            $categories = $method['method']['categorias'];
+            $names = array_map(static fn (array $category): string => (string) $category['nombre'], $categories);
+            $currentAvailability = $gastos->availabilityForCategories($userId, $names, $curr[0], $curr[1]);
+            $previousSpent = $gastos->spentForCategories($userId, $names, $prev[0], $prev[1]);
+            $previous2Spent = $gastos->spentForCategories($userId, $names, $prev2[0], $prev2[1]);
+
+            foreach ($categories as $category) {
                 $name = (string) $category['nombre'];
-                $assigned = $gastos->sumAssignedForPart($userId, $name, $curr[0], $curr[1]);
-                $spent = $gastos->sumByPartPeriod($userId, $name, $curr[0], $curr[1]);
+                $assigned = (int) ($currentAvailability['assigned'][$name] ?? 0);
+                $spent = (int) ($currentAvailability['spent'][$name] ?? 0);
 
                 if ($assigned > 0 && $spent >= $assigned) {
                     $insights[] = [
@@ -88,21 +91,21 @@ final class InsightService
                 }
             }
 
-            foreach ($method['categorias'] as $category) {
+            foreach ($categories as $category) {
                 if (!in_array((string) $category['tipo'], ['ahorro', 'inversion'], true)) {
                     continue;
                 }
 
                 $name = (string) $category['nombre'];
-                $assigned = $gastos->sumAssignedForPart($userId, $name, $curr[0], $curr[1]);
+                $assigned = (int) ($currentAvailability['assigned'][$name] ?? 0);
 
                 if ($assigned <= 0) {
                     continue;
                 }
 
-                $spentCurrent = $gastos->sumByPartPeriod($userId, $name, $curr[0], $curr[1]);
-                $spentPrevious = $gastos->sumByPartPeriod($userId, $name, $prev[0], $prev[1]);
-                $spentPrevious2 = $gastos->sumByPartPeriod($userId, $name, $prev2[0], $prev2[1]);
+                $spentCurrent = (int) ($currentAvailability['spent'][$name] ?? 0);
+                $spentPrevious = (int) ($previousSpent[$name] ?? 0);
+                $spentPrevious2 = (int) ($previous2Spent[$name] ?? 0);
 
                 if ($spentCurrent === 0 && $spentPrevious === 0 && $spentPrevious2 === 0) {
                     $insights[] = [
