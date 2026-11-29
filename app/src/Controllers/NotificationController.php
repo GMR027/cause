@@ -33,11 +33,15 @@ final class NotificationController
         $notifications = $this->repo->listForUser((int) $user['id'], 100);
 
         // Procesa pendientes para que la bandeja refleje el estado actual.
-        try {
-            (new NotificationService())->process($user);
-            $notifications = $this->repo->listForUser((int) $user['id'], 100);
-        } catch (Throwable) {
-            // La bandeja sigue funcionando aunque el motor falle.
+        // En un prerender no se ejecuta: evita crear avisos o enviar push de
+        // una página que el usuario todavía no abrió.
+        if (!request_is_speculative()) {
+            try {
+                (new NotificationService())->process($user);
+                $notifications = $this->repo->listForUser((int) $user['id'], 100);
+            } catch (Throwable) {
+                // La bandeja sigue funcionando aunque el motor falle.
+            }
         }
 
         $unread = $this->repo->unreadCount((int) $user['id']);
